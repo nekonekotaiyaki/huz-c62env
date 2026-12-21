@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# 他の人が作ったファイルは、1バイトも変えない（EUC の元ファイルを含む）
+third_party/** -text
