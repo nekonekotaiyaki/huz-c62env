@@ -11,9 +11,20 @@ ROM、フォント、起動コード、ゲーム用 SDK のソースなど、「
 
 ## 内容
 - `docs/rom-design.md` ROM の設計メモ（外から見える約束と、未確認の点）
+- `docs/third-party.md` 他の人が作ったもの（フォントの元データ）の出どころとライセンス
+- `src/rom/` ROM のソース。`startup/`（入口表、起動ルーチン、リセットベクタ）、`monitor/`（モニタ。今は待つだけ）、
+  `rom.lnk`（セグメントの置き場所）
+- `tools/build_rom.sh` ROM のイメージを作る
+
+## ROM の作り方
+```
+export PCFX_SDK=/path/to/fxga/bin     # FXCC.EXE、FXAS.EXE、DOS4GW.EXE などがあるフォルダー
+bash tools/build_rom.sh               # build/rom/rom.bin（1MB）ができる
+```
+`dosbox` と `huzlk` が PATH に要ります（ほかの場所なら、環境変数 `DOSBOX`、`HUZLK`）。
 
 ## 予定
-1. ROM のソース（起動コード `startup.s`、`stack.c`、入口表、モニタ）と、ROM のイメージを作る仕組み
+1. ROM のモニタ（DBPIO で `huzdb` と話す）
 2. 独自のフォント
 3. ゲーム用 SDK のソース
 
