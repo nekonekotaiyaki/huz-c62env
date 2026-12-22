@@ -12,8 +12,8 @@ ROM、フォント、起動コード、ゲーム用 SDK のソースなど、「
 ## 内容
 - `docs/rom-design.md` ROM の設計メモ（外から見える約束と、未確認の点）
 - `docs/third-party.md` 他の人が作ったもの（フォントの元データ）の出どころとライセンス
-- `src/rom/` ROM のソース。`startup/`（入口表、起動ルーチン、リセットベクタ）、`monitor/`（モニタ。今は待つだけ）、
-  `rom.lnk`（セグメントの置き場所）
+- `src/rom/` ROM のソース。`startup/`（入口表、起動ルーチン、リセットベクタ）、`monitor/`（ホストの命令で、主メモリの読み書きと実行をするモニタ）、
+  `LINKFILE`（セグメントの置き場所）
 - `tools/build_rom.sh` ROM のイメージを作る
 
 ## ROM の作り方

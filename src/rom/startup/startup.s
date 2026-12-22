@@ -3,15 +3,20 @@
 ; Desc		: ROM の入口表、起動ルーチン、リセットベクタ
 ;
 ; 外から見える約束（アドレス、レジスタの値）は docs/rom-design.md の 3、4 節に合わせる。コードは独自に書いたもの。
-; 置き場所は src/rom/rom.lnk で決める
+; 置き場所は src/rom/LINKFILE で決める
 ;
 ; 【まだないもの】
 ;   - 入口 0x08 と font_adrs は、0（NULL）を返すだけ
-;   - リセット直後の下準備（KING、システム領域 0x7E00〜、DBPIO への通知）
+;   - リセット直後の下準備（KING、システム領域 0x7F20〜）
+;   - NMI 以外の例外（0 除算、trap など）
 ;   - 初期値のある変数の、ROM から RAM へのコピー（huzlk が ROM アドレスの指定に対応していないため。
 ;     ROM の C では、書き換える変数に初期値を付けないこと）
 ; 【CAUTION】
+;   - C の変数（bseg）は、IPL ROM の作業領域 0x7F00〜0x7F1F（32バイト）に置く。アプリの RAM を壊さないため。
+;     超えると、huzlk がエラーにする
 ;   - gp は実機の ROM と同じ値にしたが、この ROM の C は near 変数を使わないので、今は意味を持たない
+;   - 止まったプログラムのレジスタの並び（CTX+$80 以降）は、$90（PSW）、$94（PIR）、$A4（PC）だけが、
+;     実機のドライバと ROM の動きからの確認。ほかは推測
 ;---------------------------------------------------------------------------------------------------
 
 ROM_PSW			.equ	$1000			; 割り込み禁止
@@ -19,7 +24,20 @@ ROM_SP_HI		.equ	$20				; sp = 0x200000（RAM の終わり）
 ROM_CHCW_CLR	.equ	$10001			; 命令キャッシュを消す（実機の ROM と同じ値）
 ROM_CHCW_ON		.equ	2				; 命令キャッシュを使う
 
+CTX			.equ	$7E00				; 止まったプログラムのレジスタの置き場所（0xA8 バイト。monitor.c と合わせる）
+CTX_EIPC	.equ	$7E80
+CTX_EIPSW	.equ	$7E84
+CTX_FEPC	.equ	$7E88
+CTX_FEPSW	.equ	$7E8C
+CTX_PSW		.equ	$7E90
+CTX_PIR		.equ	$7E94
+CTX_TKCW	.equ	$7E98
+CTX_CHCW	.equ	$7E9C
+CTX_ADTRE	.equ	$7EA0
+CTX_PC		.equ	$7EA4
+
 		.defseg	entry,"text"
+		.defseg	nmi,"text"
 		.defseg	reset,"text"
 
 ;---------------------------------------------------------------------------------------------------
@@ -32,9 +50,10 @@ ROM_CHCW_ON		.equ	2				; 命令キャッシュを使う
 		jr	font_adrs			; +0x0C unsigned char *font_adrs(int code, int fontset)
 
 ;---------------------------------------------------------------------------------------------------
-; 起動ルーチン。レジスタを決めて、bseg を 0 で埋めてから、C の monitor(引数) を呼ぶ
+; 起動ルーチン。レジスタを決めて、bseg を 0 で埋めてから、C の romMain(引数) を呼ぶ
 ;---------------------------------------------------------------------------------------------------
 		.seg	cseg
+		.globl	romMain
 		.globl	monitor
 		.globl	_Sbseg
 		.globl	_Ebseg
@@ -68,9 +87,120 @@ bss_check:
 		blo	bss_loop
 
 		mov	rs0,ra0
-		jal	monitor
+		jal	romMain
 stop:
-		br	stop				; monitor は戻らない。戻ったら止まる
+		br	stop				; ホストが NMI で止めるまで、ここで待つ
+
+;---------------------------------------------------------------------------------------------------
+; NMI（ホストのブレーク）。動いていたプログラムのレジスタを CTX に置いて、C の monitor(理由) を呼ぶ。
+; monitor から戻ったら、CTX のレジスタに戻して再開する（ホストが CTX の PC を書き換えれば、そこから動く）。
+; NMI の処理中（PSW の NP=1）は、次の NMI は受け付けられないので、モニタの中では止まらない
+;---------------------------------------------------------------------------------------------------
+nmi_entry:
+		st.w	at,CTX+$04(zero)
+		st.w	hsp,CTX+$08(zero)
+		st.w	sp,CTX+$0C(zero)
+		st.w	gp,CTX+$10(zero)
+		st.w	tp,CTX+$14(zero)
+		st.w	ra0,CTX+$18(zero)
+		st.w	ra1,CTX+$1C(zero)
+		st.w	ra2,CTX+$20(zero)
+		st.w	ra3,CTX+$24(zero)
+		st.w	rg0,CTX+$28(zero)
+		st.w	rg1,CTX+$2C(zero)
+		st.w	rg2,CTX+$30(zero)
+		st.w	rg3,CTX+$34(zero)
+		st.w	rg4,CTX+$38(zero)
+		st.w	rg5,CTX+$3C(zero)
+		st.w	rg6,CTX+$40(zero)
+		st.w	rg7,CTX+$44(zero)
+		st.w	rg8,CTX+$48(zero)
+		st.w	rg9,CTX+$4C(zero)
+		st.w	rs0,CTX+$50(zero)
+		st.w	rs1,CTX+$54(zero)
+		st.w	rs2,CTX+$58(zero)
+		st.w	rs3,CTX+$5C(zero)
+		st.w	rs4,CTX+$60(zero)
+		st.w	rs5,CTX+$64(zero)
+		st.w	rs6,CTX+$68(zero)
+		st.w	rs7,CTX+$6C(zero)
+		st.w	rs8,CTX+$70(zero)
+		st.w	rs9,CTX+$74(zero)
+		st.w	ut,CTX+$78(zero)
+		st.w	link,CTX+$7C(zero)
+		st.w	zero,CTX(zero)
+		stsr	eipc,rg0
+		st.w	rg0,CTX_EIPC(zero)
+		stsr	eipsw,rg0
+		st.w	rg0,CTX_EIPSW(zero)
+		stsr	fepc,rg0
+		st.w	rg0,CTX_FEPC(zero)
+		st.w	rg0,CTX_PC(zero)
+		stsr	fepsw,rg0
+		st.w	rg0,CTX_FEPSW(zero)
+		st.w	rg0,CTX_PSW(zero)
+		stsr	pir,rg0
+		st.w	rg0,CTX_PIR(zero)
+		stsr	tkcw,rg0
+		st.w	rg0,CTX_TKCW(zero)
+		stsr	chcw,rg0
+		st.w	rg0,CTX_CHCW(zero)
+		stsr	adtre,rg0
+		st.w	rg0,CTX_ADTRE(zero)
+
+		movhi	#ROM_SP_HI,zero,sp
+		movea	#$8000,sp,gp
+		mov	#1,ra0				; 理由 01: キーブレーク
+		jal	monitor
+
+		ldsr	zero,chcw			; ホストがコードを書き換えたかもしれないので、命令キャッシュを消す
+		mov	#ROM_CHCW_CLR,rg0
+		ldsr	rg0,chcw
+		ldsr	zero,chcw
+		ld.w	CTX_CHCW(zero),rg0
+		ldsr	rg0,chcw
+		ld.w	CTX_ADTRE(zero),rg0
+		ldsr	rg0,adtre
+		ld.w	CTX_EIPC(zero),rg0
+		ldsr	rg0,eipc
+		ld.w	CTX_EIPSW(zero),rg0
+		ldsr	rg0,eipsw
+		ld.w	CTX_PC(zero),rg0
+		ldsr	rg0,fepc
+		ld.w	CTX_PSW(zero),rg0
+		ldsr	rg0,fepsw
+		ld.w	CTX+$08(zero),hsp
+		ld.w	CTX+$0C(zero),sp
+		ld.w	CTX+$10(zero),gp
+		ld.w	CTX+$14(zero),tp
+		ld.w	CTX+$18(zero),ra0
+		ld.w	CTX+$1C(zero),ra1
+		ld.w	CTX+$20(zero),ra2
+		ld.w	CTX+$24(zero),ra3
+		ld.w	CTX+$28(zero),rg0
+		ld.w	CTX+$2C(zero),rg1
+		ld.w	CTX+$30(zero),rg2
+		ld.w	CTX+$34(zero),rg3
+		ld.w	CTX+$38(zero),rg4
+		ld.w	CTX+$3C(zero),rg5
+		ld.w	CTX+$40(zero),rg6
+		ld.w	CTX+$44(zero),rg7
+		ld.w	CTX+$48(zero),rg8
+		ld.w	CTX+$4C(zero),rg9
+		ld.w	CTX+$50(zero),rs0
+		ld.w	CTX+$54(zero),rs1
+		ld.w	CTX+$58(zero),rs2
+		ld.w	CTX+$5C(zero),rs3
+		ld.w	CTX+$60(zero),rs4
+		ld.w	CTX+$64(zero),rs5
+		ld.w	CTX+$68(zero),rs6
+		ld.w	CTX+$6C(zero),rs7
+		ld.w	CTX+$70(zero),rs8
+		ld.w	CTX+$74(zero),rs9
+		ld.w	CTX+$78(zero),ut
+		ld.w	CTX+$7C(zero),link
+		ld.w	CTX+$04(zero),at
+		reti					; NP=1 なので、FEPC、FEPSW に戻る
 
 ;---------------------------------------------------------------------------------------------------
 ; まだない機能。0（NULL）を返す
@@ -79,6 +209,13 @@ no_func:
 font_adrs:
 		mov	#0,rg0
 		jmp	link
+
+;---------------------------------------------------------------------------------------------------
+; NMI のハンドラ（0xFFFFFFD0）。16バイト
+;---------------------------------------------------------------------------------------------------
+		.seg	nmi
+		jr	nmi_entry
+		.space	12,$ff
 
 ;---------------------------------------------------------------------------------------------------
 ; リセットベクタ（0xFFFFFFF0）。ROM の最後の16バイト。残りは消去状態（0xFF）と同じ値で埋める
