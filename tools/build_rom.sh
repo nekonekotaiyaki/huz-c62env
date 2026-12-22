@@ -17,7 +17,8 @@ ROOT=$(pwd)
 OUT=$ROOT/build/rom
 DOSBOX=${DOSBOX:-dosbox}
 HUZLK=${HUZLK:-huzlk}
-SOURCES="src/rom/startup/startup.s src/rom/monitor/monitor.c"
+SOURCES="src/rom/startup/startup.s src/rom/monitor/monitor.c src/rom/monitor/pio.c"
+HEADERS="src/rom/monitor/pio.h"
 
 if [ -z "$PCFX_SDK" ] || [ ! -d "$PCFX_SDK" ]; then
 	echo "環境変数 PCFX_SDK に、FXCC.EXE などがあるフォルダーを指定してください" >&2
@@ -29,7 +30,7 @@ mkdir -p "$OUT"
 
 # DOS で動かすバッチファイルを作る（DOS16M は、DOS4GW が DOSBox で動くために必要だった）
 printf 'set DOS16M=1\r\nset PATH=D:\\\r\n' > "$OUT/build.bat"
-for f in $SOURCES; do
+for f in $HEADERS $SOURCES; do
 	b=$(basename "$f")
 	iconv -f UTF-8 -t CP932 "$f" | sed 's/$/\r/' > "$OUT/$b"
 	[ "${PIPESTATUS[0]}" = 0 ] || { echo "$f: CP932 にできない文字があります" >&2; exit 1; }
@@ -64,7 +65,7 @@ for f in $SOURCES; do
 	[ -f "$o" ] || { echo "$f: $o ができませんでした（$OUT/build.log、dosbox.log を見てください）" >&2; exit 1; }
 done
 
-"$HUZLK" -v -m -o rom.ex -Brom.bin @../../src/rom/rom.lnk
+"$HUZLK" -v -m -o rom.ex -Brom.bin @../../src/rom/LINKFILE
 SIZE=$(wc -c < rom.bin)
 [ "$SIZE" -eq 1048576 ] || { echo "rom.bin が 1MB ではありません: $SIZE" >&2; exit 1; }
 echo "$OUT/rom.bin"
