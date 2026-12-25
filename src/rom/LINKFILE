@@ -6,3 +6,4 @@
 startup.o
 monitor.o
 pio.o
+piobios.o
