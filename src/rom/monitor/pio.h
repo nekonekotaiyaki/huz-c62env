@@ -9,6 +9,7 @@
 
 void pioInit(void);
 void pioSend(int data);
+void pioSendWord(unsigned long data);
 int pioRecv(void);
 unsigned long pioRecvWord(void);
 

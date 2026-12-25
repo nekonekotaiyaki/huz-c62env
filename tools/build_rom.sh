@@ -17,7 +17,7 @@ ROOT=$(pwd)
 OUT=$ROOT/build/rom
 DOSBOX=${DOSBOX:-dosbox}
 HUZLK=${HUZLK:-huzlk}
-SOURCES="src/rom/startup/startup.s src/rom/monitor/monitor.c src/rom/monitor/pio.c"
+SOURCES="src/rom/startup/startup.s src/rom/monitor/monitor.c src/rom/monitor/pio.c src/rom/bios/piobios.c"
 HEADERS="src/rom/monitor/pio.h"
 
 if [ -z "$PCFX_SDK" ] || [ ! -d "$PCFX_SDK" ]; then

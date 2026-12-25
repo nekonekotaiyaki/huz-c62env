@@ -6,7 +6,8 @@
 ; 置き場所は src/rom/LINKFILE で決める
 ;
 ; 【まだないもの】
-;   - 入口 0x08 と font_adrs は、0（NULL）を返すだけ
+;   - font_adrs は、0（NULL）を返すだけ
+;   - 入口 0x08（PIO の BIOS）は、文字と文字列の表示だけ。ほかの機能は、何もしないで 0 を返す
 ;   - リセット直後の下準備（KING、システム領域 0x7F20〜）
 ;   - NMI 以外の例外（0 除算、trap など）
 ;   - 初期値のある変数の、ROM から RAM へのコピー（huzlk が ROM アドレスの指定に対応していないため。
@@ -17,12 +18,20 @@
 ;   - gp は実機の ROM と同じ値にしたが、この ROM の C は near 変数を使わないので、今は意味を持たない
 ;   - 止まったプログラムのレジスタの並び（CTX+$80 以降）は、$90（PSW）、$94（PIR）、$A4（PC）だけが、
 ;     実機のドライバと ROM の動きからの確認。ほかは推測
+;   - PIO の BIOS は、リクエストを送り終わるまで、PSW の NP を 1 にして、NMI（ホストのブレーク）を待たせる。途中で止まると、
+;     止まった理由の1バイトが、文字列の中に混ざるため。実機の ROM がどうしているかは、分からない。
+;     ホストが受け取らないと、終わるまでブレークも割り込みも効かない
 ;---------------------------------------------------------------------------------------------------
 
 ROM_PSW			.equ	$1000			; 割り込み禁止
 ROM_SP_HI		.equ	$20				; sp = 0x200000（RAM の終わり）
 ROM_CHCW_CLR	.equ	$10001			; 命令キャッシュを消す（実機の ROM と同じ値）
 ROM_CHCW_ON		.equ	2				; 命令キャッシュを使う
+
+ROM_PSW_NP		.equ	$8000			; PSW の NP（ビット15）
+
+BIOS_PUTCHAR	.equ	10				; PIO の BIOS の機能番号（rg1）
+BIOS_PUTSTR		.equ	11
 
 CTX			.equ	$7E00				; 止まったプログラムのレジスタの置き場所（0xA8 バイト。monitor.c と合わせる）
 CTX_EIPC	.equ	$7E80
@@ -46,7 +55,7 @@ CTX_PC		.equ	$7EA4
 		.seg	entry
 		jr	boot0				; +0x00 起動（引数 0）。リセットもここへ来る
 		jr	boot1				; +0x04 起動（引数 1）
-		jr	no_func				; +0x08 未確認の機能
+		jr	pio_bios			; +0x08 PIO の BIOS（rg1 = 機能番号、引数は ra0〜）
 		jr	font_adrs			; +0x0C unsigned char *font_adrs(int code, int fontset)
 
 ;---------------------------------------------------------------------------------------------------
@@ -201,6 +210,37 @@ nmi_entry:
 		ld.w	CTX+$7C(zero),link
 		ld.w	CTX+$04(zero),at
 		reti					; NP=1 なので、FEPC、FEPSW に戻る
+
+;---------------------------------------------------------------------------------------------------
+; PIO の BIOS。rg1 の番号で分ける。中身は C（piobios.c）。rg0 = 0x1B で呼ばれるが、意味が分からないので、見ない
+;---------------------------------------------------------------------------------------------------
+		.globl	biosPutChar
+		.globl	biosPutStr
+
+pio_bios:
+		cmp	#BIOS_PUTCHAR,rg1
+		be	bios_putchar
+		cmp	#BIOS_PUTSTR,rg1
+		bne	no_func
+		lea	biosPutStr,rg1
+		br	bios_call
+bios_putchar:
+		lea	biosPutChar,rg1
+bios_call:
+		add	#-8,sp
+		st.w	link,4(sp)
+		stsr	psw,rg2
+		st.w	rg2,0(sp)
+		ori	#ROM_PSW_NP,rg2,rg2		; 送り終わるまで、NMI を待たせる
+		ldsr	rg2,psw
+		jal	bios_jump
+		ld.w	0(sp),rg2
+		ldsr	rg2,psw
+		ld.w	4(sp),link
+		add	#8,sp
+		jmp	link
+bios_jump:
+		jmp	rg1
 
 ;---------------------------------------------------------------------------------------------------
 ; まだない機能。0（NULL）を返す
