@@ -7,9 +7,9 @@
 ;
 ; 【まだないもの】
 ;   - font_adrs は、0（NULL）を返すだけ
-;   - 入口 0x08（PIO の BIOS）は、文字と文字列の表示だけ。ほかの機能は、何もしないで 0 を返す
+;   - 入口 0x08（PIO の BIOS）の、キー入力と、バイト単位の送受信（12〜17）。何もしないで 0 を返す
 ;   - リセット直後の下準備（KING、システム領域 0x7F20〜）
-;   - NMI 以外の例外（0 除算、trap など）
+;   - NMI と割り込み以外の例外（0 除算、trap など）
 ;   - 初期値のある変数の、ROM から RAM へのコピー（huzlk が ROM アドレスの指定に対応していないため。
 ;     ROM の C では、書き換える変数に初期値を付けないこと）
 ; 【CAUTION】
@@ -18,8 +18,12 @@
 ;   - gp は実機の ROM と同じ値にしたが、この ROM の C は near 変数を使わないので、今は意味を持たない
 ;   - 止まったプログラムのレジスタの並び（CTX+$80 以降）は、$90（PSW）、$94（PIR）、$A4（PC）だけが、
 ;     実機のドライバと ROM の動きからの確認。ほかは推測
-;   - PIO の BIOS は、リクエストを送り終わるまで、PSW の NP を 1 にして、NMI（ホストのブレーク）を待たせる。途中で止まると、
-;     止まった理由の1バイトが、文字列の中に混ざるため。実機の ROM がどうしているかは、分からない。
+;   - 割り込みベクタの表は、アプリが jr 命令を書く（vlib の set_irq_vector の動きから）。ROM は、レベル n の割り込みで
+;     VEC_TABLE + (15 - n) * 4 へ飛ぶだけで、レジスタは変えない。ハンドラが reti で戻る。
+;     アプリが書く前の中身（reti）は、推測。割り込みの原因が消えないので、許可したままだと、割り込みを繰り返す
+;   - 表の9番目（0x7FE4）には、SDK のスタートアップの exit が飛んでくる。実機の動きは分からないので、stop で待つ
+;   - PIO の BIOS は、リクエストのやり取りが終わるまで、PSW の NP を 1 にして、NMI（ホストのブレーク）を待たせる。途中で止まると、
+;     止まった理由の1バイトが、データの中に混ざるため。実機の ROM がどうしているかは、分からない。
 ;     ホストが受け取らないと、終わるまでブレークも割り込みも効かない
 ;---------------------------------------------------------------------------------------------------
 
@@ -30,8 +34,13 @@ ROM_CHCW_ON		.equ	2				; 命令キャッシュを使う
 
 ROM_PSW_NP		.equ	$8000			; PSW の NP（ビット15）
 
-BIOS_PUTCHAR	.equ	10				; PIO の BIOS の機能番号（rg1）
-BIOS_PUTSTR		.equ	11
+BIOS_MAX		.equ	18				; PIO の BIOS の機能番号（rg1）の最大
+
+VEC_TABLE		.equ	$7FC0			; 割り込みベクタの表。4バイトの jr 命令が並ぶ
+VEC_COUNT		.equ	16
+JR_CODE			.equ	$A800			; jr 命令の上位16ビット（変位の上位10ビットは 0）
+JR_VEC_DISP		.equ	$81FC			; レベル 0 の、表（VEC_TABLE + 15 * 4）までの変位。レベルが1つ上がると、20 減る
+VEC_INT_COUNT	.equ	8				; 先頭から、割り込みレベル F、E、…、8
 
 CTX			.equ	$7E00				; 止まったプログラムのレジスタの置き場所（0xA8 バイト。monitor.c と合わせる）
 CTX_EIPC	.equ	$7E80
@@ -46,6 +55,7 @@ CTX_ADTRE	.equ	$7EA0
 CTX_PC		.equ	$7EA4
 
 		.defseg	entry,"text"
+		.defseg	intvec,"text"
 		.defseg	nmi,"text"
 		.defseg	reset,"text"
 
@@ -95,10 +105,42 @@ bss_check:
 		cmp	rg1,rg0
 		blo	bss_loop
 
+		; 割り込みベクタの表
+		lea	vec_default,rg0
+		ld.w	0(rg0),rg2
+		movea	#VEC_TABLE,zero,rg0
+		mov	#VEC_INT_COUNT,rg1
+vec_loop1:
+		st.w	rg2,0(rg0)
+		add	#4,rg0
+		add	#-1,rg1
+		bne	vec_loop1
+
+		mov	#VEC_COUNT-VEC_INT_COUNT,rg1
+vec_loop2:
+		lea	stop,rg2			; jr stop を作る（上位16ビットが先）
+		sub	rg0,rg2
+		st.h	rg2,2(rg0)
+		shr	#16,rg2
+		andi	#$3FF,rg2,rg2
+		ori	#JR_CODE,rg2,rg2
+		st.h	rg2,0(rg0)
+		add	#4,rg0
+		add	#-1,rg1
+		bne	vec_loop2
+
 		mov	rs0,ra0
 		jal	romMain
 stop:
 		br	stop				; ホストが NMI で止めるまで、ここで待つ
+
+;---------------------------------------------------------------------------------------------------
+; 割り込みベクタの表の、最初の中身
+;---------------------------------------------------------------------------------------------------
+		.align	4
+vec_default:
+		reti
+		reti
 
 ;---------------------------------------------------------------------------------------------------
 ; NMI（ホストのブレーク）。動いていたプログラムのレジスタを CTX に置いて、C の monitor(理由) を呼ぶ。
@@ -216,22 +258,26 @@ nmi_entry:
 ;---------------------------------------------------------------------------------------------------
 		.globl	biosPutChar
 		.globl	biosPutStr
+		.globl	biosFOpen
+		.globl	biosFClose
+		.globl	biosFRead
+		.globl	biosFWrite
+		.globl	biosFSeek
+		.globl	biosGetError
 
 pio_bios:
-		cmp	#BIOS_PUTCHAR,rg1
-		be	bios_putchar
-		cmp	#BIOS_PUTSTR,rg1
-		bne	no_func
-		lea	biosPutStr,rg1
-		br	bios_call
-bios_putchar:
-		lea	biosPutChar,rg1
+		cmp	#BIOS_MAX,rg1
+		bh	no_func
+		lea	bios_table,rg2
+		shl	#2,rg1
+		add	rg1,rg2
+		ld.w	0(rg2),rg1
 bios_call:
 		add	#-8,sp
 		st.w	link,4(sp)
 		stsr	psw,rg2
 		st.w	rg2,0(sp)
-		ori	#ROM_PSW_NP,rg2,rg2		; 送り終わるまで、NMI を待たせる
+		ori	#ROM_PSW_NP,rg2,rg2		; やり取りが終わるまで、NMI を待たせる
 		ldsr	rg2,psw
 		jal	bios_jump
 		ld.w	0(sp),rg2
@@ -242,6 +288,28 @@ bios_call:
 bios_jump:
 		jmp	rg1
 
+		.align	4
+bios_table:
+		.dw	no_func				; 0  pio_sendchk（0 = 送れる）
+		.dw	no_func				; 1  pio_recvchk
+		.dw	no_func				; 2
+		.dw	no_func				; 3
+		.dw	no_func				; 4
+		.dw	biosFWrite			; 5  pio_fwrite
+		.dw	biosFRead			; 6  pio_fread
+		.dw	biosFSeek			; 7  pio_fseek
+		.dw	biosFOpen			; 8  pio_fopen
+		.dw	biosFClose			; 9  pio_fclose
+		.dw	biosPutChar			; 10 pio_putchar
+		.dw	biosPutStr			; 11 pio_putstr
+		.dw	no_func				; 12 pio_getchar
+		.dw	no_func				; 13 pio_recvbyte
+		.dw	no_func				; 14 pio_recvword
+		.dw	no_func				; 15 pio_sendbyte
+		.dw	no_func				; 16 pio_sendword
+		.dw	no_func				; 17 pio_sendstrings
+		.dw	biosGetError		; 18 pio_geterror
+
 ;---------------------------------------------------------------------------------------------------
 ; まだない機能。0（NULL）を返す
 ;---------------------------------------------------------------------------------------------------
@@ -249,6 +317,44 @@ no_func:
 font_adrs:
 		mov	#0,rg0
 		jmp	link
+
+;---------------------------------------------------------------------------------------------------
+; 割り込みのハンドラ（0xFFFFFE00 + レベル * 16）。表へ飛ぶだけ。アドレスは32ビットで一周するので、jr で届く。
+; huzlk が、番地を直接書いた jr に対応していないので、命令を数値で書く
+;---------------------------------------------------------------------------------------------------
+		.seg	intvec
+		.dh	JR_CODE,JR_VEC_DISP-0*20	; レベル 0
+		.space	12,$ff
+		.dh	JR_CODE,JR_VEC_DISP-1*20	; レベル 1
+		.space	12,$ff
+		.dh	JR_CODE,JR_VEC_DISP-2*20	; レベル 2
+		.space	12,$ff
+		.dh	JR_CODE,JR_VEC_DISP-3*20	; レベル 3
+		.space	12,$ff
+		.dh	JR_CODE,JR_VEC_DISP-4*20	; レベル 4
+		.space	12,$ff
+		.dh	JR_CODE,JR_VEC_DISP-5*20	; レベル 5
+		.space	12,$ff
+		.dh	JR_CODE,JR_VEC_DISP-6*20	; レベル 6
+		.space	12,$ff
+		.dh	JR_CODE,JR_VEC_DISP-7*20	; レベル 7
+		.space	12,$ff
+		.dh	JR_CODE,JR_VEC_DISP-8*20	; レベル 8
+		.space	12,$ff
+		.dh	JR_CODE,JR_VEC_DISP-9*20	; レベル 9
+		.space	12,$ff
+		.dh	JR_CODE,JR_VEC_DISP-10*20	; レベル A
+		.space	12,$ff
+		.dh	JR_CODE,JR_VEC_DISP-11*20	; レベル B
+		.space	12,$ff
+		.dh	JR_CODE,JR_VEC_DISP-12*20	; レベル C
+		.space	12,$ff
+		.dh	JR_CODE,JR_VEC_DISP-13*20	; レベル D
+		.space	12,$ff
+		.dh	JR_CODE,JR_VEC_DISP-14*20	; レベル E
+		.space	12,$ff
+		.dh	JR_CODE,JR_VEC_DISP-15*20	; レベル F
+		.space	12,$ff
 
 ;---------------------------------------------------------------------------------------------------
 ; NMI のハンドラ（0xFFFFFFD0）。16バイト
