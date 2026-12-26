@@ -1,6 +1,7 @@
 -p entry,FFF00000
 -p cseg+dseg,FFF00100
 -p intvec,FFFFFE00
+-p except,FFFFFF60
 -p nmi,FFFFFFD0
 -p reset,FFFFFFF0
 -p bseg,7F00,20
