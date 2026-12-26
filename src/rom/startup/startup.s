@@ -9,7 +9,7 @@
 ;   - font_adrs は、0（NULL）を返すだけ
 ;   - 入口 0x08（PIO の BIOS）の、キー入力と、バイト単位の送受信（12〜17）。何もしないで 0 を返す
 ;   - リセット直後の下準備（KING、システム領域 0x7F20〜）
-;   - NMI と割り込み以外の例外（0 除算、trap など）
+;   - 二重例外の区別（例外や割り込みの処理中に、例外が起きたとき）。NMI と同じハンドラに来るので、キーブレークに見える
 ;   - 初期値のある変数の、ROM から RAM へのコピー（huzlk が ROM アドレスの指定に対応していないため。
 ;     ROM の C では、書き換える変数に初期値を付けないこと）
 ; 【CAUTION】
@@ -25,6 +25,9 @@
 ;   - PIO の BIOS は、リクエストのやり取りが終わるまで、PSW の NP を 1 にして、NMI（ホストのブレーク）を待たせる。途中で止まると、
 ;     止まった理由の1バイトが、データの中に混ざるため。実機の ROM がどうしているかは、分からない。
 ;     ホストが受け取らないと、終わるまでブレークも割り込みも効かない
+;   - 例外（trap、0 除算など）では、NMI と同じように止まって、モニタに入る。置く PC は、CPU が EIPC に残したまま
+;     （trap は次の命令、0 除算と未定義命令は、その命令）。trap のあとの PC を 2 戻すのは、ホストの仕事（FXDB がそうしている）
+;   - 作業領域のうち、0x7EA8〜0x7EAF は、この ROM が使う。0x7EB0 からの2バイトは、huzdb が使う
 ;---------------------------------------------------------------------------------------------------
 
 ROM_PSW			.equ	$1000			; 割り込み禁止
@@ -53,9 +56,12 @@ CTX_TKCW	.equ	$7E98
 CTX_CHCW	.equ	$7E9C
 CTX_ADTRE	.equ	$7EA0
 CTX_PC		.equ	$7EA4
+EXC_RG0		.equ	$7EA8				; 例外の入口で、rg0 をよけておく所
+EXC_FLAG	.equ	$7EAC				; 0 なら NMI、0 以外なら例外で止まった
 
 		.defseg	entry,"text"
 		.defseg	intvec,"text"
+		.defseg	except,"text"
 		.defseg	nmi,"text"
 		.defseg	reset,"text"
 
@@ -143,11 +149,30 @@ vec_default:
 		reti
 
 ;---------------------------------------------------------------------------------------------------
-; NMI（ホストのブレーク）。動いていたプログラムのレジスタを CTX に置いて、C の monitor(理由) を呼ぶ。
+; 例外（trap、0 除算、未定義命令、浮動小数点演算、アドレストラップ）。NP を 1 にして、NMI で止まったのと同じ形に
+; してから、下の nmi_save に合流する。NP を 1 にする前に NMI が来ても壊れないように、rg0 は CTX ではない所によける
+;---------------------------------------------------------------------------------------------------
+exc_entry:
+		st.w	rg0,EXC_RG0(zero)
+		stsr	psw,rg0
+		ori	#ROM_PSW_NP,rg0,rg0
+		ldsr	rg0,psw
+		st.w	rg0,EXC_FLAG(zero)		; NP を立てた PSW なので、0 ではない
+		stsr	eipc,rg0
+		ldsr	rg0,fepc
+		stsr	eipsw,rg0
+		ldsr	rg0,fepsw
+		ld.w	EXC_RG0(zero),rg0
+		br	nmi_save
+
+;---------------------------------------------------------------------------------------------------
+; NMI（ホストのブレーク）。動いていたプログラムのレジスタを CTX に置いて、C の monitor(例外か, ecr) を呼ぶ。
 ; monitor から戻ったら、CTX のレジスタに戻して再開する（ホストが CTX の PC を書き換えれば、そこから動く）。
 ; NMI の処理中（PSW の NP=1）は、次の NMI は受け付けられないので、モニタの中では止まらない
 ;---------------------------------------------------------------------------------------------------
 nmi_entry:
+		st.w	zero,EXC_FLAG(zero)
+nmi_save:
 		st.w	at,CTX+$04(zero)
 		st.w	hsp,CTX+$08(zero)
 		st.w	sp,CTX+$0C(zero)
@@ -201,7 +226,8 @@ nmi_entry:
 
 		movhi	#ROM_SP_HI,zero,sp
 		movea	#$8000,sp,gp
-		mov	#1,ra0				; 理由 01: キーブレーク
+		ld.w	EXC_FLAG(zero),ra0
+		stsr	ecr,ra1
 		jal	monitor
 
 		ldsr	zero,chcw			; ホストがコードを書き換えたかもしれないので、命令キャッシュを消す
@@ -354,6 +380,23 @@ font_adrs:
 		.dh	JR_CODE,JR_VEC_DISP-14*20	; レベル E
 		.space	12,$ff
 		.dh	JR_CODE,JR_VEC_DISP-15*20	; レベル F
+		.space	12,$ff
+
+;---------------------------------------------------------------------------------------------------
+; 例外のハンドラ（0xFFFFFF60〜0xFFFFFFCF）。どれも同じ所へ飛ぶ。何の例外かは、ecr で分ける（monitor.c）
+;---------------------------------------------------------------------------------------------------
+		.seg	except
+		jr	exc_entry			; 0xFFFFFF60 浮動小数点演算
+		.space	28,$ff
+		jr	exc_entry			; 0xFFFFFF80 0 除算
+		.space	12,$ff
+		jr	exc_entry			; 0xFFFFFF90 未定義命令
+		.space	12,$ff
+		jr	exc_entry			; 0xFFFFFFA0 trap $00〜$0F
+		.space	12,$ff
+		jr	exc_entry			; 0xFFFFFFB0 trap $10〜$1F
+		.space	12,$ff
+		jr	exc_entry			; 0xFFFFFFC0 アドレストラップ
 		.space	12,$ff
 
 ;---------------------------------------------------------------------------------------------------
