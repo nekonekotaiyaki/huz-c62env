@@ -39,6 +39,9 @@ ROM_PSW_NP		.equ	$8000			; PSW の NP（ビット15）
 
 BIOS_MAX		.equ	18				; PIO の BIOS の機能番号（rg1）の最大
 
+WAIT_LOOP_OFF	.equ	2				; 時間待ちの1単位の、ループの回数（実機の ROM と同じ値）。0 にすると、アプリが止まる
+WAIT_LOOP_ON	.equ	3
+
 VEC_TABLE		.equ	$7FC0			; 割り込みベクタの表。4バイトの jr 命令が並ぶ
 VEC_COUNT		.equ	16
 JR_CODE			.equ	$A800			; jr 命令の上位16ビット（変位の上位10ビットは 0）
@@ -73,6 +76,9 @@ EXC_FLAG	.equ	$7EAC				; 0 なら NMI、0 以外なら例外で止まった
 		jr	boot1				; +0x04 起動（引数 1）
 		jr	pio_bios			; +0x08 PIO の BIOS（rg1 = 機能番号、引数は ra0〜）
 		jr	font_adrs			; +0x0C unsigned char *font_adrs(int code, int fontset)
+		.dw	0,0,0				; +0x10 使い道は未確認（まだ、値を入れていない）
+		.dh	WAIT_LOOP_OFF		; +0x1C 時間待ちのループの回数。命令キャッシュを使わないとき
+		.dh	WAIT_LOOP_ON		; +0x1E 同じ。命令キャッシュを使うとき
 
 ;---------------------------------------------------------------------------------------------------
 ; 起動ルーチン。レジスタを決めて、bseg を 0 で埋めてから、C の romMain(引数) を呼ぶ
