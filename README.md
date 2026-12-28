@@ -20,10 +20,10 @@ ROM、フォント、起動コード、ゲーム用 SDK のソースなど、「
 
 ## ROM の作り方
 ```
-export PCFX_SDK=/path/to/fxga/bin     # FXCC.EXE、FXAS.EXE、DOS4GW.EXE などがあるフォルダー
 bash tools/build_rom.sh               # build/rom/rom.bin（1MB）ができる
 ```
-`dosbox` と `huzlk` が PATH に要ります（ほかの場所なら、環境変数 `DOSBOX`、`HUZLK`）。
+`huzcp`、`huzc`、`huzas`、`huzlk` が PATH に要ります（ほかの場所なら、環境変数 `HUZCP`、`HUZC`、`HUZAS`、`HUZLK`）。
+DOSBox と SDK は要りません。
 
 ## 起動コードの作り方
 ```
