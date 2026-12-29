@@ -3,12 +3,13 @@
 // Desc		: BIOS の ROM のメニュー。夜空の路線図の駅が、メニューの項目
 //
 // 上と右で次の駅、下と左で前の駅へ、猫の手を動かす。Ⅰ か RUN で決める。
-// CD プレーヤーの駅は player.c。ゲームの駅は、CD のタイトルを出して、決めると起動する
+// CD プレーヤーの駅は player.c。ゲームの駅は、CD のタイトルを出して、決めると、ロゴ（logo.c）を流して起動する
 //
 // 書き換える変数に、初期値を付けないこと（dseg は ROM に置かれる。startup.s の説明を参照）
 //--------------------------------------------------------------------------------------------------
 #include "cd.h"
 #include "disc.h"
+#include "logo.h"
 #include "pad.h"
 #include "pio.h"
 #include "player.h"
@@ -102,7 +103,7 @@ static void LoadImages(void)
 {
 	videoPalette(VIDEO_PAL_KING, gMenuBgClut + IMAGE_HEADER, MENU_BG_COLORS);
 	videoPalette(VIDEO_PAL_SPRITE, gMenuSpriteClut + IMAGE_HEADER, MENU_SPRITE_COLORS);
-	videoKing(gMenuBg + IMAGE_HEADER, MENU_BG_WORDS);
+	videoKram(VIDEO_KRAM_KING, gMenuBg + IMAGE_HEADER, MENU_BG_WORDS);
 	videoVram(VIDEO_VRAM_SPRITE, gMenuSprite + IMAGE_HEADER, MENU_SPRITE_WORDS);
 	textInit();
 }
@@ -149,7 +150,7 @@ static int CheckDisc(GAMEDISC *disc)
 }
 //--------------------------------------------------------------------------------------------------
 // StartGame
-// Desc		: ディスクのプログラムを読み込んで、始める。読めなければ戻る
+// Desc		: ディスクのプログラムを読み込んで、ロゴを流してから、始める。読めなければ戻る
 // Param	: ゲームのディスク
 // Return	: なし
 //--------------------------------------------------------------------------------------------------
@@ -160,7 +161,7 @@ static void StartGame(const GAMEDISC *disc)
 		ShowGuide("読み込めませんでした");
 		return;
 	}
-	videoWaitVblank();
+	logoPlay();
 	padExit();
 	cdExit();
 	videoExit();
