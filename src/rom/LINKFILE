@@ -9,5 +9,11 @@ startup.o
 monitor.o
 pio.o
 piobios.o
+fsys.o
+fsdrive.o
+fsfat.o
+fsdir.o
+fsheap.o
+fsglue.o
 romfont.o
 fontdata.o
