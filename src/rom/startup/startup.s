@@ -6,9 +6,8 @@
 ; 置き場所は src/rom/LINKFILE で決める
 ;
 ; 【まだないもの】
-;   - font_adrs は、0（NULL）を返すだけ
 ;   - 入口 0x08（PIO の BIOS）の、キー入力と、バイト単位の送受信（12〜17）。何もしないで 0 を返す
-;   - リセット直後の下準備（KING、システム領域 0x7F20〜）
+;   - リセット直後の下準備（KING、システム領域の 0x7F40 と 0x7F5C）
 ;   - 二重例外の区別（例外や割り込みの処理中に、例外が起きたとき）。NMI と同じハンドラに来るので、キーブレークに見える
 ;   - 初期値のある変数の、ROM から RAM へのコピー（huzlk が ROM アドレスの指定に対応していないため。
 ;     ROM の C では、書き換える変数に初期値を付けないこと）
@@ -75,7 +74,7 @@ EXC_FLAG	.equ	$7EAC				; 0 なら NMI、0 以外なら例外で止まった
 		jr	boot0				; +0x00 起動（引数 0）。リセットもここへ来る
 		jr	boot1				; +0x04 起動（引数 1）
 		jr	pio_bios			; +0x08 PIO の BIOS（rg1 = 機能番号、引数は ra0〜）
-		jr	font_adrs			; +0x0C unsigned char *font_adrs(int code, int fontset)
+		jr	font_adrs			; +0x0C unsigned char *font_adrs(int code, int fontset)。romfont.c
 		.dw	0,0,0				; +0x10 使い道は未確認（まだ、値を入れていない）
 		.dh	WAIT_LOOP_OFF		; +0x1C 時間待ちのループの回数。命令キャッシュを使わないとき
 		.dh	WAIT_LOOP_ON		; +0x1E 同じ。命令キャッシュを使うとき
@@ -85,6 +84,8 @@ EXC_FLAG	.equ	$7EAC				; 0 なら NMI、0 以外なら例外で止まった
 ;---------------------------------------------------------------------------------------------------
 		.seg	cseg
 		.globl	romMain
+		.globl	fontInit
+		.globl	font_adrs
 		.globl	monitor
 		.globl	_Sbseg
 		.globl	_Ebseg
@@ -141,6 +142,7 @@ vec_loop2:
 		add	#-1,rg1
 		bne	vec_loop2
 
+		jal	fontInit			; フォントの表（0x7F20）
 		mov	rs0,ra0
 		jal	romMain
 stop:
@@ -346,7 +348,6 @@ bios_table:
 ; まだない機能。0（NULL）を返す
 ;---------------------------------------------------------------------------------------------------
 no_func:
-font_adrs:
 		mov	#0,rg0
 		jmp	link
 
