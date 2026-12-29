@@ -2,12 +2,16 @@
 // File		: menu.c
 // Desc		: BIOS の ROM のメニュー。夜空の路線図の駅が、メニューの項目
 //
-// 上と右で次の駅、下と左で前の駅へ、猫の手を動かす。Ⅰ か RUN で決める
+// 上と右で次の駅、下と左で前の駅へ、猫の手を動かす。Ⅰ か RUN で決める。
+// CD プレーヤーの駅は player.c。ゲームの駅は、まだない
 //
 // 書き換える変数に、初期値を付けないこと（dseg は ROM に置かれる。startup.s の説明を参照）
 //--------------------------------------------------------------------------------------------------
+#include "cd.h"
 #include "pad.h"
 #include "pio.h"
+#include "player.h"
+#include "sprite.h"
 #include "text.h"
 #include "video.h"
 
@@ -16,11 +20,6 @@
 #define	MENU_SPRITE_WORDS	(8192 / 2)
 #define	MENU_BG_COLORS		(256)
 #define	MENU_SPRITE_COLORS	(16)
-
-// スプライトの絵の番号（assets/menu/sprite.bmp。横32ドットの列ごとに、上から下へ並ぶ）
-#define	SPRITE_STATION_LIT	(16)		// 駅の絵の、明かりがついたもの（消えたものに足す）
-#define	SPRITE_PAW			(4)
-#define	SPRITE_ATTR			(VIDEO_SPR_FRONT | VIDEO_SPR_W32 | VIDEO_SPR_H32)
 
 // 説明の板。一番下に置く
 #define	GUIDE_ROW			(26)
@@ -43,10 +42,12 @@ typedef struct {
 	const char	*guide;			// 選んでいるときの説明
 } STATION;
 
+#define	STATION_GAME		(0)
+#define	STATION_CD			(1)
 #define	STATION_COUNT		(2)
 static const STATION sStations[STATION_COUNT] = {
-	{ 118, 143,  0,  8, 18,  6, "ゲーム",       "ＣＤ－ＲＯＭのゲームで遊びます" },
-	{ 172, 103, 32, 10, 13, 11, "ＣＤプレーヤー", "音楽ＣＤを聴きます" }
+	{ 118, 143, SPRITE_STATION_GAME,  8, 18,  6, "ゲーム",       "ＣＤ－ＲＯＭのゲームで遊びます" },
+	{ 172, 103, SPRITE_STATION_CD,   10, 13, 11, "ＣＤプレーヤー", "音楽ＣＤを聴きます" }
 };
 
 // 猫の手。駅の左上からの位置と、上下の動き
@@ -62,7 +63,8 @@ extern const unsigned short gMenuSprite[];
 extern const unsigned short gMenuSpriteClut[];
 
 static void ShowGuide(const char *text);
-static void InitScreen(void);
+static void LoadImages(void);
+static void ShowMenu(int cursor);
 static void DrawSprites(int cursor, int frame);
 
 //--------------------------------------------------------------------------------------------------
@@ -73,28 +75,39 @@ static void DrawSprites(int cursor, int frame);
 //--------------------------------------------------------------------------------------------------
 static void ShowGuide(const char *text)
 {
-	textPlate(0, GUIDE_ROW, GUIDE_W, GUIDE_H, GUIDE_TILE, text);
+	textPlate(0, GUIDE_ROW, GUIDE_W, GUIDE_H, GUIDE_TILE, TEXT_WHITE, text);
 }
 //--------------------------------------------------------------------------------------------------
-// InitScreen
-// Desc		: 絵と駅名を用意する
+// LoadImages
+// Desc		: 絵とパレットを用意する
 // Param	: なし
 // Return	: なし
 //--------------------------------------------------------------------------------------------------
-static void InitScreen(void)
+static void LoadImages(void)
 {
-	const STATION *st;
-	int i;
-
 	videoPalette(VIDEO_PAL_KING, gMenuBgClut + IMAGE_HEADER, MENU_BG_COLORS);
 	videoPalette(VIDEO_PAL_SPRITE, gMenuSpriteClut + IMAGE_HEADER, MENU_SPRITE_COLORS);
 	videoKing(gMenuBg + IMAGE_HEADER, MENU_BG_WORDS);
 	videoVram(VIDEO_VRAM_SPRITE, gMenuSprite + IMAGE_HEADER, MENU_SPRITE_WORDS);
 	textInit();
+}
+//--------------------------------------------------------------------------------------------------
+// ShowMenu
+// Desc		: 駅名と説明を出す
+// Param	: 選んでいる駅
+// Return	: なし
+//--------------------------------------------------------------------------------------------------
+static void ShowMenu(int cursor)
+{
+	const STATION *st;
+	int i;
+
+	textClear();
 	for (i = 0; i < STATION_COUNT; i++) {
 		st = &sStations[i];
-		textPlate(st->labelCol, st->labelRow, st->labelW, LABEL_H, LABEL_TILE + (i * LABEL_TILE_STEP), st->label);
+		textPlate(st->labelCol, st->labelRow, st->labelW, LABEL_H, LABEL_TILE + (i * LABEL_TILE_STEP), TEXT_WHITE, st->label);
 	}
+	ShowGuide(sStations[cursor].guide);
 }
 //--------------------------------------------------------------------------------------------------
 // DrawSprites
@@ -135,12 +148,13 @@ void romMain(int mode)
 
 	pioInit();
 	videoInit();
-	InitScreen();
+	LoadImages();
 	padInit();
+	cdInit();
 
 	cursor = 0;
 	frame = 0;
-	ShowGuide(sStations[cursor].guide);
+	ShowMenu(cursor);
 	DrawSprites(cursor, frame);
 	videoWaitVblank();
 	videoSetDisplay(VIDEO_KING0 | VIDEO_BG | VIDEO_SPRITE);
@@ -160,7 +174,13 @@ void romMain(int mode)
 			ShowGuide(sStations[cursor].guide);
 		}
 		else if ((trigger & (PAD_1 | PAD_RUN)) != 0) {
-			ShowGuide("この駅は、まだ工事中です");
+			if (cursor == STATION_CD) {
+				playerRun();
+				ShowMenu(cursor);
+			}
+			else {
+				ShowGuide("この駅は、まだ工事中です");
+			}
 		}
 		DrawSprites(cursor, frame);
 	}

@@ -13,18 +13,27 @@ ROM、フォント、起動コード、ゲーム用 SDK のソースなど、「
 - `docs/rom-design.md` ROM の設計メモ（外から見える約束と、未確認の点）
 - `docs/third-party.md` 他の人が作ったもの（フォントの元データ）の出どころとライセンス
 - `src/rom/` ROM のソース。`startup/`（入口表、起動ルーチン、リセットベクタ）、`bios/`（PIO の BIOS）、`monitor/`（ホストの命令で、主メモリの読み書きと実行をするモニタ）、
-  `font/`（ROM のフォントと `font_adrs`）、`LINKFILE`（セグメントの置き場所）
+  `font/`（ROM のフォントと `font_adrs`）、`menu/`（BIOS の ROM のメニューと CD プレーヤー）、`cd/`（CD-ROM ドライブ）、`video/`（画面）、`pad/`（パッド）、`LINKFILE`（セグメントの置き場所）
 - `src/lib/` アプリにリンクするもの。`startup.s`（起動コード）、`stack.s`（スタック）
+- `assets/menu/` メニューの絵の元データ（BMP）。`bg.bmp` は背景（256×240）、`sprite.bmp` は駅、猫の手、機関車（128×128、16色、0番が透明）
 - `tools/build_rom.sh` ROM のイメージを作る
 - `tools/mkfont.c` フォントの元データ（BDF）を、ROM に入れる形にする。`build_rom.sh` が使う
 - `tools/build_lib.sh` アプリにリンクするものを作る
 
 ## ROM の作り方
 ```
-bash tools/build_rom.sh               # build/rom/rom.bin（1MB）ができる
+bash tools/build_rom.sh               # build/rom/ に、rom.bin と bios.bin（どちらも1MB）ができる
 ```
 `huzcp`、`huzc`、`huzas`、`huzlk` が PATH に要ります（ほかの場所なら、環境変数 `HUZCP`、`HUZC`、`HUZAS`、`HUZLK`）。
-フォントのデータを作るのに、`gcc` も使います（ほかのコンパイラーなら、環境変数 `CC`）。DOSBox と SDK は要りません。
+フォントのデータを作るのに、`gcc` も使います（ほかのコンパイラーなら、環境変数 `CC`）。メニューの絵には、huz-c62tool の
+`imageconv` を使います（PATH にない場所なら、環境変数 `IMAGECONV`）。DOSBox と SDK は要りません。
+
+- `rom.bin` デバッガの ROM。画面は使わず、ホスト（`huzdb`）を待ちます
+- `bios.bin` BIOS の ROM。夜空の路線図のメニューが出ます。上と右で次の駅、下と左で前の駅、Ⅰ か RUN で決定です。
+  CD プレーヤーは、Ⅰ で再生と一時停止、Ⅱ で停止、左右で曲、SELECT でメニューに戻ります。曲が進むと、機関車がレールを走ります。
+  この ROM でも、`huzdb` をつなげば、プログラムを読み込んで動かせます
+
+どちらを使うかは、エミュレータの設定の `rom` の `path` で選びます。
 
 ## 起動コードの作り方
 ```
@@ -36,7 +45,7 @@ SDK の `_startup.o`、`_stack.o` と同じ名前なので、LINKFILE のフォ�
 命令キャッシュを有効にしてから `main` を呼びます。違いの一覧は、`src/lib/startup.s` の冒頭にあります。
 
 ## 予定
-1. BIOS の ROM（メニュー、CD プレーヤー、CD からの起動）
+1. BIOS の ROM（CD からの起動）
 2. ゲーム用 SDK のソース
 
 ## License

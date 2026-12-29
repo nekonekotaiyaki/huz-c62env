@@ -8,16 +8,12 @@
 // 出典: HuC6261 は C6261.WRI。HuC6270 の値は、同じ資料の 2.9 の標準値。HuC6272 のレジスタの番号は DEV72.H
 //--------------------------------------------------------------------------------------------------
 #include "video.h"
-
-#define	REG16(address)		(*(volatile unsigned short *)(0x80000000 + (address)))
+#include "io.h"
 
 #define	VCE_AR				REG16(0x300)
 #define	VCE_DR				REG16(0x304)
 #define	SUP_AR(ch)			REG16(0x400 + ((ch) << 8))		// 読むと SR
 #define	SUP_DR(ch)			REG16(0x404 + ((ch) << 8))
-#define	KING_AR				REG16(0x600)
-#define	KING_DRL			REG16(0x604)
-#define	KING_DRH			REG16(0x606)
 
 // HuC6261
 #define	VCE_CR				(0x00)
