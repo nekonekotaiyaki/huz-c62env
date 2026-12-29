@@ -9,6 +9,6 @@
 #define	SCSI_ERROR		(-1)		// 相手がいない、または途中で応答がなくなった
 
 void scsiInit(void);
-int scsiCommand(int id, const unsigned char *cdb, unsigned char *data, int size);
+int scsiCommand(int id, const unsigned char *cdb, unsigned char *data, long size);
 
 #endif	// __ROM_SCSI_H__

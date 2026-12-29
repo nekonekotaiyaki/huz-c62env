@@ -1,12 +1,21 @@
 //--------------------------------------------------------------------------------------------------
 // File		: cd.h
-// Desc		: CD-ROM ドライブの操作（曲の一覧、音楽の再生）
+// Desc		: CD-ROM ドライブの操作（曲の一覧、音楽の再生、データの読み込み）
 //--------------------------------------------------------------------------------------------------
 #ifndef	__ROM_CD_H__
 #define	__ROM_CD_H__
 
 #define	CD_TRACK_MAX		(99)
 #define	CD_FRAMES			(75)		// 1秒のフレーム数
+#define	CD_ID				(2)			// ドライブの SCSI ID
+#define	CD_BLOCK_SIZE		(2048)		// データの1ブロックの大きさ
+#define	CD_BLOCK_MAX		(450000L)	// ブロックの番号の上限（100分）
+#define	CD_PREGAP			(150)		// 論理ブロック 0 の、フレームの番号
+
+// cdIsReady の結果
+#define	CD_NOT_READY		(0)
+#define	CD_READY			(1)
+#define	CD_READY_CHANGED	(2)			// 読めるが、その前に知らせがあった（ディスクの交換など）
 
 // 曲の一覧
 typedef struct {
@@ -27,8 +36,10 @@ typedef struct {
 } CDSTATUS;
 
 void cdInit(void);
+void cdExit(void);
 int cdIsReady(void);
 int cdReadToc(CDTOC *toc);
+int cdRead(long block, long blocks, unsigned char *data);
 int cdPlay(int first, int last);
 int cdPause(int isPause);
 int cdStop(void);

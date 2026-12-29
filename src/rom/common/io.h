@@ -7,10 +7,12 @@
 
 #define	REG8(address)		(*(volatile unsigned char *)(0x80000000 + (address)))
 #define	REG16(address)		(*(volatile unsigned short *)(0x80000000 + (address)))
+#define	REG32(address)		(*(volatile unsigned long *)(0x80000000 + (address)))
 
 // HuC6272。画面（BG）と SCSI で共用する
 #define	KING_AR				REG16(0x600)
 #define	KING_DRL			REG16(0x604)
 #define	KING_DRH			REG16(0x606)
+#define	KING_DR				REG32(0x604)
 
 #endif	// __ROM_IO_H__

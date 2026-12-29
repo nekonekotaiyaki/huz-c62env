@@ -16,6 +16,7 @@
 #define	PAD_LEFT		(0x0800)
 
 void padInit(void);
+void padExit(void);
 void padUpdate(void);
 int padTrigger(void);
 

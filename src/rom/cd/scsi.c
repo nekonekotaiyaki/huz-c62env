@@ -2,7 +2,8 @@
 // File		: scsi.c
 // Desc		: SCSI のコマンドの送受信（HuC6272）
 //
-// DMA も割り込みも使わず、1バイトずつ REQ と ACK で受け渡す。短いデータ（TOC、再生の状態）だけに使う
+// 割り込みは使わない。コマンドとステータスは、1バイトずつ REQ と ACK で受け渡す。
+// データの受け取りは、レジスタを読むだけで ACK が返る擬似 DMA を使う（主メモリに直接入れる DMA はない）
 //--------------------------------------------------------------------------------------------------
 #include "scsi.h"
 #include "io.h"
@@ -13,8 +14,13 @@
 #define	SCSI_MODE			(0x02)
 #define	SCSI_TCMD			(0x03)
 #define	SCSI_CBSTAT			(0x04)
+#define	SCSI_BUSSTAT		(0x05)		// 上位16ビットは、擬似 DMA のデータ
+#define	SCSI_DMARCV			(0x07)
 #define	SCSI_DMACR			(0x0B)
 
+#define	MODE_DMA			(0x02)
+#define	BUSSTAT_DMAREQ		(0x40)		// 擬似 DMA のデータがある
+#define	BUSSTAT_PHASE		(0x08)		// フェーズが TCMD と同じ
 #define	ICMD_RST			(0x80)
 #define	ICMD_ACK			(0x10)
 #define	ICMD_SEL			(0x04)
@@ -40,6 +46,7 @@ static int Read(int no);
 static void Write(int no, int data);
 static int Wait(int mask, int value, long count);
 static void Abort(void);
+static long Receive(unsigned char *data, long size);
 
 //--------------------------------------------------------------------------------------------------
 // Read
@@ -103,6 +110,43 @@ static void Abort(void)
 	Wait(CBSTAT_BSY, 0, WAIT_RESET);
 }
 //--------------------------------------------------------------------------------------------------
+// Receive
+// Desc		: データを、擬似 DMA で受け取る。TCMD は、先に合わせておくこと
+// Param	: 受け取る先
+//			: 受け取る大きさの上限
+// Return	: 受け取った大きさ
+//--------------------------------------------------------------------------------------------------
+static long Receive(unsigned char *data, long size)
+{
+	unsigned char *p;
+	unsigned long value;
+	long wait;
+
+	Write(SCSI_MODE, MODE_DMA);
+	Write(SCSI_DMARCV, 0);
+	KING_AR = SCSI_BUSSTAT;
+
+	p = data;
+	wait = WAIT_REQ;
+	while (size > 0) {
+		value = KING_DR;
+		if ((value & BUSSTAT_DMAREQ) != 0) {
+			*p = (unsigned char)(value >> 16);
+			p++;
+			size--;
+			wait = WAIT_REQ;
+		}
+		else {
+			wait--;
+			if (((value & BUSSTAT_PHASE) == 0) || (wait == 0)) {
+				break;
+			}
+		}
+	}
+	Write(SCSI_MODE, 0);
+	return (p - data);
+}
+//--------------------------------------------------------------------------------------------------
 // scsiInit
 // Desc		: SCSI を使えるようにする。前のプログラムが途中で止まっていたら、バスをリセットする
 // Param	: なし
@@ -127,12 +171,13 @@ void scsiInit(void)
 //			: 受け取る大きさの上限。超えた分は捨てる
 // Return	: ステータス（SCSI_GOOD など）。SCSI_ERROR=応答がない
 //--------------------------------------------------------------------------------------------------
-int scsiCommand(int id, const unsigned char *cdb, unsigned char *data, int size)
+int scsiCommand(int id, const unsigned char *cdb, unsigned char *data, long size)
 {
 	int status;
 	int phase;
 	int value;
 	int icmd;
+	long received;
 
 	if (Wait(CBSTAT_BSY, 0, WAIT_RESET) != 0) {
 		Abort();
@@ -167,16 +212,19 @@ int scsiCommand(int id, const unsigned char *cdb, unsigned char *data, int size)
 		phase = CBSTAT_PHASE(value);
 		Write(SCSI_TCMD, phase);
 
+		// 決めた大きさまでは、まとめて受け取る。そのあとのデータは、下で1バイトずつ捨てる
+		if ((phase == PHASE_DATA_IN) && (size > 0)) {
+			received = Receive(data, size);
+			data += received;
+			size -= received;
+			continue;
+		}
+
 		icmd = 0;
 		if ((phase & PHASE_IN) != 0) {
 			value = Read(SCSI_DATA);
 			if (phase == PHASE_STATUS) {
 				status = value;
-			}
-			else if ((phase == PHASE_DATA_IN) && (size > 0)) {
-				*data = (unsigned char)value;
-				data++;
-				size--;
 			}
 		}
 		else {

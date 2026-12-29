@@ -30,6 +30,8 @@ bash tools/build_rom.sh               # build/rom/ に、rom.bin と bios.bin（
 
 - `rom.bin` デバッガの ROM。画面は使わず、ホスト（`huzdb`）を待ちます
 - `bios.bin` BIOS の ROM。夜空の路線図のメニューが出ます。上と右で次の駅、下と左で前の駅、Ⅰ か RUN で決定です。
+  ゲームの駅では、登録ブロック（`REGIST.BIN`）の入った CD のタイトルが出て、決定すると起動します。プログラムが終わると、メニューに戻ります。
+  起動できる CD の作り方は、huz-c62tool の README（`cdmake`）と、`docs/rom-design.md` を見てください。
   CD プレーヤーは、Ⅰ で再生と一時停止、Ⅱ で停止、左右で曲、SELECT でメニューに戻ります。曲が進むと、機関車がレールを走ります。
   この ROM でも、`huzdb` をつなげば、プログラムを読み込んで動かせます
 
@@ -45,7 +47,7 @@ SDK の `_startup.o`、`_stack.o` と同じ名前なので、LINKFILE のフォ�
 命令キャッシュを有効にしてから `main` を呼びます。違いの一覧は、`src/lib/startup.s` の冒頭にあります。
 
 ## 予定
-1. BIOS の ROM（CD からの起動）
+1. BIOS の ROM（起動の前のロゴ）
 2. ゲーム用 SDK のソース
 
 ## License
