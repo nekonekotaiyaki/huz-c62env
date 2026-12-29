@@ -13,12 +13,12 @@
 #define	TEXT_ANK_W			(6)
 #define	TEXT_LINE_MAX		(TEXT_PLATE_H_MAX * 8)
 
-// 板のドットの色。0 は透明
+// 板のドットの色。0 は透明、1 は字、2 は板
 #define	TEXT_COLOR_COUNT	(3)
-static const unsigned short sTextColors[TEXT_COLOR_COUNT] = {
-	0x0088,		// 透明
-	0xF088,		// 1: 字
-	0x0088		// 2: 板
+#define	TEXT_PALETTE_COUNT	(2)
+static const unsigned short sTextColors[TEXT_PALETTE_COUNT][TEXT_COLOR_COUNT] = {
+	{ 0x0088, 0xF088, 0x0088 },		// TEXT_WHITE
+	{ 0x0088, 0xD049, 0x0088 }		// TEXT_YELLOW
 };
 
 static int IsKanji(int c);
@@ -109,7 +109,21 @@ static void DrawGlyph(unsigned char bits[][TEXT_PLATE_W_MAX], int x, int y, cons
 //--------------------------------------------------------------------------------------------------
 void textInit(void)
 {
-	videoPalette(VIDEO_PAL_BG, sTextColors, TEXT_COLOR_COUNT);
+	int i;
+
+	for (i = 0; i < TEXT_PALETTE_COUNT; i++) {
+		videoPalette(VIDEO_PAL_BG + (i * 16), sTextColors[i], TEXT_COLOR_COUNT);
+	}
+}
+//--------------------------------------------------------------------------------------------------
+// textClear
+// Desc		: 板を全部消す
+// Param	: なし
+// Return	: なし
+//--------------------------------------------------------------------------------------------------
+void textClear(void)
+{
+	videoVramFill(VIDEO_VRAM_BAT, VIDEO_VRAM_TILE >> 4, VIDEO_BAT_W * VIDEO_BAT_H);
 }
 //--------------------------------------------------------------------------------------------------
 // textPlate
@@ -119,10 +133,11 @@ void textInit(void)
 //			: 大きさ（タイル。TEXT_PLATE_*_MAX まで）
 //			:
 //			: 使うタイルの先頭の番号（VIDEO_VRAM_TILE が 0。0 は、字のない所が使っている）
+//			: 字の色（TEXT_WHITE など）
 //			: 文字列（シフトJIS）
 // Return	: なし
 //--------------------------------------------------------------------------------------------------
-void textPlate(int col, int row, int w, int h, int tile, const char *text)
+void textPlate(int col, int row, int w, int h, int tile, int color, const char *text)
 {
 	unsigned char bits[TEXT_LINE_MAX][TEXT_PLATE_W_MAX];
 	unsigned short data[16];
@@ -173,7 +188,7 @@ void textPlate(int col, int row, int w, int h, int tile, const char *text)
 				data[8 + i] = 0;
 			}
 			videoVram(VIDEO_VRAM_TILE + (tile * 16), data, 16);
-			data[0] = (unsigned short)((VIDEO_VRAM_TILE >> 4) + tile);
+			data[0] = (unsigned short)(((VIDEO_VRAM_TILE >> 4) + tile) | (color << 12));
 			videoVram(VIDEO_VRAM_BAT + ((row + y) * VIDEO_BAT_W) + col + x, data, 1);
 			tile++;
 		}

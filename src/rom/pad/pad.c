@@ -5,10 +5,11 @@
 // 割り込みは使わない。1フレームに1回、前のフレームに頼んだ転送の結果を読んで、次の転送を頼む
 //--------------------------------------------------------------------------------------------------
 #include "pad.h"
+#include "io.h"
 
-#define	KPORT_CR		(*(volatile unsigned short *)0x80000000)	// 読むと SR
-#define	KPORT_DATAL		(*(volatile unsigned short *)0x80000040)
-#define	KPORT_DATAH		(*(volatile unsigned short *)0x80000042)
+#define	KPORT_CR		REG16(0x00)		// 読むと SR
+#define	KPORT_DATAL		REG16(0x40)
+#define	KPORT_DATAH		REG16(0x42)
 
 #define	KPORT_CR_TRG	(0x0001)	// 転送を頼む
 #define	KPORT_CR_IOS	(0x0004)	// 入力
