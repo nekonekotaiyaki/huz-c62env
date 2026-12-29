@@ -1,17 +1,18 @@
 //--------------------------------------------------------------------------------------------------
 // File		: video.c
-// Desc		: ROM の画面。HuC6261、HuC6270、HuC6272 のレジスタを、直接操作する
+// Desc		: ROM の画面。HuC6261、HuC6270、HuC6271、HuC6272 のレジスタを、直接操作する
 //
 // 面の重なりは、手前から、スプライト、HuC6270 の BG、HuC6272 の BG0（256色、内部ドット）。
 // BG は、いつもセロファンをかける。黒い所は後ろの絵が暗く見え、白い字はそのまま出る（半透明の帯）
 //
-// 出典: HuC6261 は C6261.WRI。HuC6270 の値は、同じ資料の 2.9 の標準値。HuC6272 のレジスタの番号は DEV72.H
+// 出典: HuC6261 は C6261.WRI。HuC6270 の値は、同じ資料の 2.9 の標準値。HuC6271 は C6271.pdf。HuC6272 のレジスタの番号は DEV72.H
 //--------------------------------------------------------------------------------------------------
 #include "video.h"
 #include "io.h"
 
 #define	VCE_AR				REG16(0x300)
 #define	VCE_DR				REG16(0x304)
+#define	RAINBOW_CR			REG8(0x204)						// HuC6271 の R01
 #define	SUP_AR(ch)			REG16(0x400 + ((ch) << 8))		// 読むと SR
 #define	SUP_DR(ch)			REG16(0x404 + ((ch) << 8))
 
@@ -67,13 +68,24 @@
 #define	KING_BG_BSX0		(0x30)
 #define	KING_BG_BSY0		(0x31)
 #define	KING_KR_CR			(0x40)
+#define	KING_KR_TSA			(0x41)
+#define	KING_KR_TSR			(0x42)
+#define	KING_KR_LEN			(0x43)
 #define	KING_KS_MODE		(0x50)
 #define	KING_KRAM_MODE		(0x61)
 
 #define	KING_AWR_INC		(0x0004)	// 1ワード書くごとに、アドレスを1進める（上位16ビットの値）
+#define	KING_AWR_PAGE1		(0x8000)	// ページ1（上位16ビットの値）
+#define	KING_PAGE_RAINBOW	(0x1000)	// HuC6271 への転送は、ページ1から
+#define	KING_KR_ON			(0x0001)
+#define	KING_KR_TOP			(8)			// 画面の一番上から表示する、転送開始のラスター
 #define	KING_MODE_INNER256	(0x0003)	// 内部ドット 256色
 #define	KING_MP_NOP			(0x0100)	// マイクロプログラム: 何もしない
 #define	KING_MP_COUNT		(16)
+
+// HuC6271
+#define	RAINBOW_CR_RESET	(0x00)
+#define	RAINBOW_CR_RUN		(0x01)
 
 static void SetVce(int no, int data);
 static void SetSup(int ch, int no, int data);
@@ -216,6 +228,7 @@ void videoInit(void)
 	InitVce();
 	InitSup();
 	InitKing();
+	RAINBOW_CR = RAINBOW_CR_RESET;
 }
 //--------------------------------------------------------------------------------------------------
 // videoExit
@@ -276,23 +289,61 @@ void videoPalette(int start, const unsigned short *colors, int count)
 	}
 }
 //--------------------------------------------------------------------------------------------------
-// videoKing
-// Desc		: HuC6272 の BG0 の絵を書く。横256ドット、1ワードに2ドット
-// Param	: 絵
-//			: ワード数
+// videoKram
+// Desc		: KRAM のページの先頭から書く。BG0 の絵は、横256ドット、1ワードに2ドット
+// Param	: ページ（VIDEO_KRAM_KING など）
+//			: データ
+//			: ワード数。128K まで
 // Return	: なし
 //--------------------------------------------------------------------------------------------------
-void videoKing(const unsigned short *image, int words)
+void videoKram(int page, const unsigned short *data, int words)
 {
 	KING_AR = KING_KRAM_AWR;
 	KING_DRL = 0;
-	KING_DRH = KING_AWR_INC;
+	KING_DRH = KING_AWR_INC | ((page != 0) ? KING_AWR_PAGE1 : 0);
 	KING_AR = KING_KRAM_DATA;
 	while (words > 0) {
-		KING_DRL = *image;
-		image++;
+		KING_DRL = *data;
+		data++;
 		words--;
 	}
+}
+//--------------------------------------------------------------------------------------------------
+// videoRainbowStart
+// Desc		: HuC6271 への転送を始める。画面の一番上から表示する。先に videoRainbowFrame() で、コマを決めておくこと
+// Param	: 16ラスターのブロックの数（1〜15）
+// Return	: なし
+//--------------------------------------------------------------------------------------------------
+void videoRainbowStart(int blocks)
+{
+	RAINBOW_CR = RAINBOW_CR_RUN;
+	SetKing(KING_KRAM_PAGE, KING_PAGE_RAINBOW);
+	SetKing(KING_KR_TSR, KING_KR_TOP);
+	SetKing(KING_KR_LEN, blocks);
+	SetKing(KING_KR_CR, KING_KR_ON);
+}
+//--------------------------------------------------------------------------------------------------
+// videoRainbowFrame
+// Desc		: HuC6271 に送るコマを決める。垂直帰線期間に呼べば、次のフレームから表示される
+// Param	: KRAM のページ1のアドレス（ワード）
+// Return	: なし
+//--------------------------------------------------------------------------------------------------
+void videoRainbowFrame(int address)
+{
+	KING_AR = KING_KR_TSA;
+	KING_DR = address;
+}
+//--------------------------------------------------------------------------------------------------
+// videoRainbowStop
+// Desc		: HuC6271 への転送をやめる
+// Param	: なし
+// Return	: なし
+//--------------------------------------------------------------------------------------------------
+void videoRainbowStop(void)
+{
+	SetKing(KING_KR_CR, 0x0000);
+	SetKing(KING_KRAM_PAGE, 0x0000);
+	RAINBOW_CR = RAINBOW_CR_RESET;
 }
 //--------------------------------------------------------------------------------------------------
 // videoVram
