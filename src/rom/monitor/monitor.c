@@ -58,8 +58,6 @@
 #define	CMD_MEM_WRITE	(8)
 #define	CMD_UNKNOWN41	(0x41)
 
-int gBootMode;				// 起動の引数（0: 入口 0 またはリセット、1: 入口 1）
-
 static int ExceptionStatus(unsigned long code);
 static void SendMemory(unsigned char *p, unsigned long size);
 static void RecvMemory(unsigned char *p, unsigned long size);
@@ -118,17 +116,6 @@ static void RecvMemory(unsigned char *p, unsigned long size)
 		p++;
 		size--;
 	}
-}
-//--------------------------------------------------------------------------------------------------
-// romMain
-// Desc		: 起動のあとの処理。戻ると、startup.s が NMI を待つ
-// Param	: 起動の引数
-// Return	: なし
-//--------------------------------------------------------------------------------------------------
-void romMain(int mode)
-{
-	gBootMode = mode;
-	pioInit();
 }
 //--------------------------------------------------------------------------------------------------
 // monitor

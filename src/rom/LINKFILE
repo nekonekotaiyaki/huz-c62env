@@ -1,5 +1,5 @@
 -p entry,FFF00000
--p cseg+dseg+font,FFF00100
+-p cseg+dseg+font+image,FFF00100
 -p intvec,FFFFFE00
 -p except,FFFFFF60
 -p nmi,FFFFFFD0
