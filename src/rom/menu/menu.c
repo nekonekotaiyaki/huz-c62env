@@ -3,11 +3,12 @@
 // Desc		: BIOS の ROM のメニュー。夜空の路線図の駅が、メニューの項目
 //
 // 上と右で次の駅、下と左で前の駅へ、猫の手を動かす。Ⅰ か RUN で決める。
-// CD プレーヤーの駅は player.c。ゲームの駅は、まだない
+// CD プレーヤーの駅は player.c。ゲームの駅は、CD のタイトルを出して、決めると起動する
 //
 // 書き換える変数に、初期値を付けないこと（dseg は ROM に置かれる。startup.s の説明を参照）
 //--------------------------------------------------------------------------------------------------
 #include "cd.h"
+#include "disc.h"
 #include "pad.h"
 #include "pio.h"
 #include "player.h"
@@ -39,14 +40,14 @@ typedef struct {
 	short		labelRow;
 	short		labelW;
 	const char	*label;
-	const char	*guide;			// 選んでいるときの説明
+	const char	*guide;			// 選んでいるときの説明。0 なら、ディスクのタイトル
 } STATION;
 
 #define	STATION_GAME		(0)
 #define	STATION_CD			(1)
 #define	STATION_COUNT		(2)
 static const STATION sStations[STATION_COUNT] = {
-	{ 118, 143, SPRITE_STATION_GAME,  8, 18,  6, "ゲーム",       "ＣＤ－ＲＯＭのゲームで遊びます" },
+	{ 118, 143, SPRITE_STATION_GAME,  8, 18,  6, "ゲーム",       0 },
 	{ 172, 103, SPRITE_STATION_CD,   10, 13, 11, "ＣＤプレーヤー", "音楽ＣＤを聴きます" }
 };
 
@@ -57,6 +58,17 @@ static const STATION sStations[STATION_COUNT] = {
 #define	PAW_STEPS			(8)
 static const signed char sPawMove[PAW_STEPS] = { 0, 0, 1, 2, 3, 3, 2, 1 };
 
+// ゲームのディスクの様子
+#define	DISC_FRAMES			(60)		// 調べる間隔（フレーム）
+#define	DISC_UNKNOWN		(-1)		// まだ調べていない
+#define	DISC_NONE			(0)			// ＣＤが入っていない
+#define	DISC_NOT_GAME		(1)			// 起動できるディスクではない
+#define	DISC_GAME			(2)
+typedef struct {
+	int			state;
+	DISCINFO	info;
+} GAMEDISC;
+
 extern const unsigned short gMenuBg[];
 extern const unsigned short gMenuBgClut[];
 extern const unsigned short gMenuSprite[];
@@ -64,7 +76,10 @@ extern const unsigned short gMenuSpriteClut[];
 
 static void ShowGuide(const char *text);
 static void LoadImages(void);
-static void ShowMenu(int cursor);
+static void ShowStationGuide(int cursor, const GAMEDISC *disc);
+static void ShowMenu(int cursor, const GAMEDISC *disc);
+static int CheckDisc(GAMEDISC *disc);
+static void StartGame(const GAMEDISC *disc);
 static void DrawSprites(int cursor, int frame);
 
 //--------------------------------------------------------------------------------------------------
@@ -92,12 +107,73 @@ static void LoadImages(void)
 	textInit();
 }
 //--------------------------------------------------------------------------------------------------
+// ShowStationGuide
+// Desc		: 選んでいる駅の説明を出す。ゲームの駅では、ディスクのタイトル
+// Param	: 選んでいる駅
+//			: ゲームのディスク
+// Return	: なし
+//--------------------------------------------------------------------------------------------------
+static void ShowStationGuide(int cursor, const GAMEDISC *disc)
+{
+	if (sStations[cursor].guide != 0) {
+		ShowGuide(sStations[cursor].guide);
+	}
+	else if (disc->state == DISC_GAME) {
+		ShowGuide(disc->info.title);
+	}
+	else {
+		ShowGuide((disc->state == DISC_NOT_GAME) ? "ゲームＣＤではありません" : "ＣＤが入っていません");
+	}
+}
+//--------------------------------------------------------------------------------------------------
+// CheckDisc
+// Desc		: ディスクの様子を調べる
+// Param	: ゲームのディスク
+// Return	: 0 以外なら、変わった
+//--------------------------------------------------------------------------------------------------
+static int CheckDisc(GAMEDISC *disc)
+{
+	int ready;
+	int old;
+
+	old = disc->state;
+	ready = cdIsReady();
+	if (ready == CD_NOT_READY) {
+		disc->state = DISC_NONE;
+	}
+	else if ((ready == CD_READY_CHANGED) || (old == DISC_NONE) || (old == DISC_UNKNOWN)) {
+		disc->state = (discReadInfo(&disc->info) == 0) ? DISC_GAME : DISC_NOT_GAME;
+		return (1);
+	}
+	return (disc->state != old);
+}
+//--------------------------------------------------------------------------------------------------
+// StartGame
+// Desc		: ディスクのプログラムを読み込んで、始める。読めなければ戻る
+// Param	: ゲームのディスク
+// Return	: なし
+//--------------------------------------------------------------------------------------------------
+static void StartGame(const GAMEDISC *disc)
+{
+	ShowGuide("読み込んでいます");
+	if (discLoad(&disc->info) != 0) {
+		ShowGuide("読み込めませんでした");
+		return;
+	}
+	videoWaitVblank();
+	padExit();
+	cdExit();
+	videoExit();
+	discRun(&disc->info);
+}
+//--------------------------------------------------------------------------------------------------
 // ShowMenu
 // Desc		: 駅名と説明を出す
 // Param	: 選んでいる駅
+//			: ゲームのディスク
 // Return	: なし
 //--------------------------------------------------------------------------------------------------
-static void ShowMenu(int cursor)
+static void ShowMenu(int cursor, const GAMEDISC *disc)
 {
 	const STATION *st;
 	int i;
@@ -107,7 +183,7 @@ static void ShowMenu(int cursor)
 		st = &sStations[i];
 		textPlate(st->labelCol, st->labelRow, st->labelW, LABEL_H, LABEL_TILE + (i * LABEL_TILE_STEP), TEXT_WHITE, st->label);
 	}
-	ShowGuide(sStations[cursor].guide);
+	ShowStationGuide(cursor, disc);
 }
 //--------------------------------------------------------------------------------------------------
 // DrawSprites
@@ -142,6 +218,7 @@ void romMain(int mode)
 {
 	// 途中で huzdb が NMI をかければ、モニタ（monitor.c）に入るので、デバッガの ROM と同じように使える
 
+	GAMEDISC disc;
 	int cursor;
 	int trigger;
 	int frame;
@@ -152,9 +229,11 @@ void romMain(int mode)
 	padInit();
 	cdInit();
 
-	cursor = 0;
+	disc.state = DISC_UNKNOWN;
+	CheckDisc(&disc);
+	cursor = STATION_GAME;
 	frame = 0;
-	ShowMenu(cursor);
+	ShowMenu(cursor, &disc);
 	DrawSprites(cursor, frame);
 	videoWaitVblank();
 	videoSetDisplay(VIDEO_KING0 | VIDEO_BG | VIDEO_SPRITE);
@@ -167,20 +246,27 @@ void romMain(int mode)
 
 		if (((trigger & (PAD_UP | PAD_RIGHT)) != 0) && (cursor < STATION_COUNT - 1)) {
 			cursor++;
-			ShowGuide(sStations[cursor].guide);
+			ShowStationGuide(cursor, &disc);
 		}
 		else if (((trigger & (PAD_DOWN | PAD_LEFT)) != 0) && (cursor > 0)) {
 			cursor--;
-			ShowGuide(sStations[cursor].guide);
+			ShowStationGuide(cursor, &disc);
 		}
 		else if ((trigger & (PAD_1 | PAD_RUN)) != 0) {
 			if (cursor == STATION_CD) {
+
+				// ディスクの交換の知らせは、プレーヤーが受け取ってしまうので、調べ直す
 				playerRun();
-				ShowMenu(cursor);
+				disc.state = DISC_UNKNOWN;
+				CheckDisc(&disc);
+				ShowMenu(cursor, &disc);
 			}
-			else {
-				ShowGuide("この駅は、まだ工事中です");
+			else if (disc.state == DISC_GAME) {
+				StartGame(&disc);
 			}
+		}
+		else if (((frame % DISC_FRAMES) == 0) && CheckDisc(&disc) && (cursor == STATION_GAME)) {
+			ShowStationGuide(cursor, &disc);
 		}
 		DrawSprites(cursor, frame);
 	}

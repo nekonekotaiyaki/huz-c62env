@@ -36,6 +36,7 @@
 #define	VIDEO_SPR_H32		(0x1000)	// 縦32ドット
 
 void videoInit(void);
+void videoExit(void);
 void videoSetDisplay(int planes);
 void videoWaitVblank(void);
 void videoPalette(int start, const unsigned short *colors, int count);

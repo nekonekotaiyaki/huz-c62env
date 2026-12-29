@@ -204,7 +204,7 @@ static void Play(PLAYER *p, int track)
 //--------------------------------------------------------------------------------------------------
 static void OpenDisc(PLAYER *p)
 {
-	if (!cdIsReady() || (cdReadToc(&p->toc) != 0)) {
+	if ((cdIsReady() == CD_NOT_READY) || (cdReadToc(&p->toc) != 0)) {
 		ShowGuide(p, GUIDE_NO_DISC);
 		return;
 	}

@@ -1,6 +1,6 @@
 //--------------------------------------------------------------------------------------------------
 // File		: cd.c
-// Desc		: CD-ROM ドライブの操作（曲の一覧、音楽の再生）
+// Desc		: CD-ROM ドライブの操作（曲の一覧、音楽の再生、データの読み込み）
 //
 // 出典: コマンドは SCSICMD.TXT と NXCD98.TXT。音量は C6230.WRI（PCM ボリューム）
 //--------------------------------------------------------------------------------------------------
@@ -8,12 +8,12 @@
 #include "io.h"
 #include "scsi.h"
 
-#define	CD_ID				(2)			// ドライブの SCSI ID
 #define	CD_CDB_SIZE			(12)
 
 // コマンド
 #define	CMD_TEST_UNIT_READY	(0x00)
 #define	CMD_START_STOP		(0x1B)
+#define	CMD_READ			(0x28)
 #define	CMD_READ_SUBCHANNEL	(0x42)
 #define	CMD_READ_TOC		(0x43)
 #define	CMD_PLAY_TRACK		(0x48)
@@ -27,6 +27,7 @@
 #define	CD_AUDIO_PLAY		(0x11)		// サブチャンネルの、再生の状態
 #define	CD_AUDIO_PAUSE		(0x12)
 
+#define	CD_READ_BLOCKS		(16)		// 1回のコマンドで読むブロック数
 #define	CD_READY_RETRY		(3)			// ディスクの交換などの知らせは、読むと消えるので、やり直す
 
 // HuC6230
@@ -78,10 +79,22 @@ void cdInit(void)
 	PCM_VOLUME_R = PCM_VOLUME_MAX;
 }
 //--------------------------------------------------------------------------------------------------
+// cdExit
+// Desc		: 音を止めて、CD の音量を 0 にする
+// Param	: なし
+// Return	: なし
+//--------------------------------------------------------------------------------------------------
+void cdExit(void)
+{
+	cdStop();
+	PCM_VOLUME_L = 0;
+	PCM_VOLUME_R = 0;
+}
+//--------------------------------------------------------------------------------------------------
 // cdIsReady
 // Desc		: ディスクが入っていて、読めるか
 // Param	: なし
-// Return	: 0 以外なら、読める
+// Return	: CD_NOT_READY、CD_READY、CD_READY_CHANGED
 //--------------------------------------------------------------------------------------------------
 int cdIsReady(void)
 {
@@ -91,10 +104,10 @@ int cdIsReady(void)
 	for (i = 0; i < CD_READY_RETRY; i++) {
 		ClearCdb(cdb, CMD_TEST_UNIT_READY);
 		if (scsiCommand(CD_ID, cdb, 0, 0) == SCSI_GOOD) {
-			return (1);
+			return ((i == 0) ? CD_READY : CD_READY_CHANGED);
 		}
 	}
-	return (0);
+	return (CD_NOT_READY);
 }
 //--------------------------------------------------------------------------------------------------
 // cdReadToc
@@ -136,6 +149,36 @@ int cdReadToc(CDTOC *toc)
 			return (0);
 		}
 	}
+}
+//--------------------------------------------------------------------------------------------------
+// cdRead
+// Desc		: データを読む
+// Param	: 先頭の論理ブロック
+//			: ブロック数
+//			: 読み込み先
+// Return	: 0=成功
+//--------------------------------------------------------------------------------------------------
+int cdRead(long block, long blocks, unsigned char *data)
+{
+	unsigned char cdb[CD_CDB_SIZE];
+	long count;
+
+	while (blocks > 0) {
+		count = (blocks > CD_READ_BLOCKS) ? CD_READ_BLOCKS : blocks;
+		ClearCdb(cdb, CMD_READ);
+		cdb[2] = (unsigned char)(block >> 24);
+		cdb[3] = (unsigned char)(block >> 16);
+		cdb[4] = (unsigned char)(block >> 8);
+		cdb[5] = (unsigned char)block;
+		cdb[8] = (unsigned char)count;
+		if (scsiCommand(CD_ID, cdb, data, count * CD_BLOCK_SIZE) != SCSI_GOOD) {
+			return (-1);
+		}
+		block += count;
+		blocks -= count;
+		data += count * CD_BLOCK_SIZE;
+	}
+	return (0);
 }
 //--------------------------------------------------------------------------------------------------
 // cdPlay
