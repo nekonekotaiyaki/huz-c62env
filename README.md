@@ -12,7 +12,7 @@ ROM、フォント、起動コード、ゲーム用 SDK のソースなど、「
 ## 内容
 - `docs/rom-design.md` ROM の設計メモ（外から見える約束と、未確認の点）
 - `docs/third-party.md` 他の人が作ったもの（フォントの元データ）の出どころとライセンス
-- `src/rom/` ROM のソース。`startup/`（入口表、起動ルーチン、リセットベクタ）、`bios/`（PIO の BIOS）、`monitor/`（ホストの命令で、主メモリの読み書きと実行をするモニタ）、
+- `src/rom/` ROM のソース。`startup/`（入口表、起動ルーチン、リセットベクタ）、`bios/`（PIO の BIOS）、`fsys/`（バックアップメモリのファイルシステム）、`monitor/`（ホストの命令で、主メモリの読み書きと実行をするモニタ）、
   `font/`（ROM のフォントと `font_adrs`）、`menu/`（BIOS の ROM のメニューと CD プレーヤー）、`logo/`（起動のロゴ）、`cd/`（CD-ROM ドライブ）、`video/`（画面）、`pad/`（パッド）、`LINKFILE`（セグメントの置き場所）
 - `src/lib/` アプリにリンクするもの。`startup.s`（起動コード）、`stack.s`（スタック）
 - `assets/menu/` メニューの絵の元データ（BMP）。`bg.bmp` は背景（256×240）、`sprite.bmp` は駅、猫の手、機関車（128×128、16色、0番が透明）
@@ -49,7 +49,8 @@ SDK の `_startup.o`、`_stack.o` と同じ名前なので、LINKFILE のフォ�
 命令キャッシュを有効にしてから `main` を呼びます。違いの一覧は、`src/lib/startup.s` の冒頭にあります。
 
 ## 予定
-1. ゲーム用 SDK のソース
+1. BIOS の ROM の、バックアップメモリの整理の画面
+2. ゲーム用 SDK のソース
 
 ## License
 

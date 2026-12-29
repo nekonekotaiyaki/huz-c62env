@@ -7,7 +7,7 @@
 ;
 ; 【まだないもの】
 ;   - 入口 0x08（PIO の BIOS）の、キー入力と、バイト単位の送受信（12〜17）。何もしないで 0 を返す
-;   - リセット直後の下準備（KING、システム領域の 0x7F40 と 0x7F5C）
+;   - リセット直後の下準備（KING、システム領域の 0x7F40）
 ;   - 二重例外の区別（例外や割り込みの処理中に、例外が起きたとき）。NMI と同じハンドラに来るので、キーブレークに見える
 ;   - 初期値のある変数の、ROM から RAM へのコピー（huzlk が ROM アドレスの指定に対応していないため。
 ;     ROM の C では、書き換える変数に初期値を付けないこと）
@@ -36,7 +36,10 @@ ROM_CHCW_ON		.equ	2				; 命令キャッシュを使う
 
 ROM_PSW_NP		.equ	$8000			; PSW の NP（ビット15）
 
+BIOS_PIO		.equ	$1B				; BIOS の分類（rg0）。0〜$1A はファイルシステムの関数の番号、$1B は PIO
 BIOS_MAX		.equ	18				; PIO の BIOS の機能番号（rg1）の最大
+
+MEM_END			.equ	$7F5C			; メモリの終わりのアドレスを置く所
 
 WAIT_LOOP_OFF	.equ	2				; 時間待ちの1単位の、ループの回数（実機の ROM と同じ値）。0 にすると、アプリが止まる
 WAIT_LOOP_ON	.equ	3
@@ -73,7 +76,7 @@ EXC_FLAG	.equ	$7EAC				; 0 なら NMI、0 以外なら例外で止まった
 		.seg	entry
 		jr	boot0				; +0x00 起動（引数 0）。リセットもここへ来る
 		jr	boot1				; +0x04 起動（引数 1）
-		jr	pio_bios			; +0x08 PIO の BIOS（rg1 = 機能番号、引数は ra0〜）
+		jr	bios				; +0x08 BIOS（rg0 = 分類、引数は ra0〜）
 		jr	font_adrs			; +0x0C unsigned char *font_adrs(int code, int fontset)。romfont.c
 		.dw	0,0,0				; +0x10 使い道は未確認（まだ、値を入れていない）
 		.dh	WAIT_LOOP_OFF		; +0x1C 時間待ちのループの回数。命令キャッシュを使わないとき
@@ -141,6 +144,11 @@ vec_loop2:
 		add	#4,rg0
 		add	#-1,rg1
 		bne	vec_loop2
+
+		; メモリの終わり。FILELIB.TXT の例では、この値 + 1 を、ヒープの終わり（使わない最初の番地）として渡す
+		movhi	#ROM_SP_HI,zero,rg0
+		add	#-1,rg0
+		st.w	rg0,MEM_END(zero)
 
 		jal	fontInit			; フォントの表（0x7F20）
 		mov	rs0,ra0
@@ -288,7 +296,84 @@ nmi_save:
 		reti					; NP=1 なので、FEPC、FEPSW に戻る
 
 ;---------------------------------------------------------------------------------------------------
-; PIO の BIOS。rg1 の番号で分ける。中身は C（piobios.c）。rg0 = 0x1B で呼ばれるが、意味が分からないので、見ない
+; BIOS。rg0 で分ける。FILELIB.A は、関数の番号（0〜$1A）を入れて来る。PIOLIB.A は、どの関数も $1B。
+; ファイルシステムの中身は C（fsys/）。gp には、FILELIB.A の中の作業領域が入っているので、変えずに渡す
+;---------------------------------------------------------------------------------------------------
+		.globl	fsys_init
+		.globl	fsys_mount
+		.globl	fsys_ctrl
+		.globl	fsys_getfsys
+		.globl	fsys_format
+		.globl	fsys_diskfree
+		.globl	fsys_getblocks
+		.globl	fsys_open
+		.globl	fsys_read
+		.globl	fsys_write
+		.globl	fsys_seek
+		.globl	fsys_htime
+		.globl	fsys_close
+		.globl	fsys_delete
+		.globl	fsys_rename
+		.globl	fsys_mkdir
+		.globl	fsys_rmdir
+		.globl	fsys_chdir
+		.globl	fsys_curdir
+		.globl	fsys_ffiles
+		.globl	fsys_nfiles
+		.globl	fsys_efiles
+		.globl	fsys_datetime
+		.globl	fsys_m_init
+		.globl	fsys_malloc
+		.globl	fsys_free
+		.globl	fsys_setblock
+		.globl	bios
+
+bios:
+		movea	#BIOS_PIO,zero,rg2
+		cmp	rg2,rg0
+		be	pio_bios
+		bh	bios_none
+		lea	fsys_table,rg2
+		shl	#2,rg0
+		add	rg0,rg2
+		ld.w	0(rg2),rg2
+		jmp	rg2
+bios_none:
+		mov	#0,rg0				; 知らない分類。no_func は、遠くて br が届かない
+		jmp	link
+
+		.align	4
+fsys_table:
+		.dw	fsys_init		; 0
+		.dw	fsys_mount		; 1
+		.dw	fsys_ctrl		; 2
+		.dw	fsys_getfsys		; 3
+		.dw	fsys_format		; 4
+		.dw	fsys_diskfree		; 5
+		.dw	fsys_getblocks		; 6
+		.dw	fsys_open		; 7
+		.dw	fsys_read		; 8
+		.dw	fsys_write		; 9
+		.dw	fsys_seek		; 10
+		.dw	fsys_htime		; 11
+		.dw	fsys_close		; 12
+		.dw	fsys_delete		; 13
+		.dw	fsys_rename		; 14
+		.dw	fsys_mkdir		; 15
+		.dw	fsys_rmdir		; 16
+		.dw	fsys_chdir		; 17
+		.dw	fsys_curdir		; 18
+		.dw	fsys_ffiles		; 19
+		.dw	fsys_nfiles		; 20
+		.dw	fsys_efiles		; 21
+		.dw	fsys_datetime		; 22
+		.dw	fsys_m_init		; 23
+		.dw	fsys_malloc		; 24
+		.dw	fsys_free		; 25
+		.dw	fsys_setblock		; 26
+
+;---------------------------------------------------------------------------------------------------
+; PIO の BIOS。rg1 の番号で分ける。中身は C（piobios.c）
 ;---------------------------------------------------------------------------------------------------
 		.globl	biosPutChar
 		.globl	biosPutStr

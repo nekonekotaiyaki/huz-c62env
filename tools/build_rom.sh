@@ -27,12 +27,12 @@ MOVIECONV=${MOVIECONV:-movieconv}
 CC=${CC:-gcc}
 
 # 両方の ROM に入るもの。リンクの順番は、LINKFILE で決める
-SOURCES="src/rom/startup/startup.s src/rom/monitor/monitor.c src/rom/monitor/pio.c src/rom/bios/piobios.c src/rom/font/romfont.c src/rom/font/fontdata.s"
+SOURCES="src/rom/startup/startup.s src/rom/monitor/monitor.c src/rom/monitor/pio.c src/rom/bios/piobios.c src/rom/fsys/fsys.c src/rom/fsys/fsdrive.c src/rom/fsys/fsfat.c src/rom/fsys/fsdir.c src/rom/fsys/fsheap.c src/rom/fsys/fsglue.s src/rom/font/romfont.c src/rom/font/fontdata.s"
 # デバッガの ROM だけ
 SOURCES_DEBUG="src/rom/monitor/dbgmain.c"
 # BIOS の ROM だけ
 SOURCES_BIOS="src/rom/menu/menu.c src/rom/menu/player.c src/rom/menu/text.c src/rom/menu/image.s src/rom/logo/logo.c src/rom/logo/logodata.s src/rom/video/video.c src/rom/pad/pad.c src/rom/cd/cd.c src/rom/cd/disc.c src/rom/cd/scsi.c"
-INCLUDES="-Isrc/rom/common -Isrc/rom/monitor -Isrc/rom/font -Isrc/rom/video -Isrc/rom/pad -Isrc/rom/cd -Isrc/rom/menu -Isrc/rom/logo"
+INCLUDES="-Isrc/rom/common -Isrc/rom/monitor -Isrc/rom/fsys -Isrc/rom/font -Isrc/rom/video -Isrc/rom/pad -Isrc/rom/cd -Isrc/rom/menu -Isrc/rom/logo"
 
 rm -rf "$OUT"
 mkdir -p "$OUT"
