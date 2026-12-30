@@ -11,6 +11,7 @@
 #include "disc.h"
 #include "files.h"
 #include "logo.h"
+#include "monitor.h"
 #include "pad.h"
 #include "pio.h"
 #include "player.h"
@@ -278,4 +279,15 @@ void romMain(int mode)
 		}
 		DrawSprites(cursor, frame);
 	}
+}
+//--------------------------------------------------------------------------------------------------
+// romLeave
+// Desc		: ホスト（huzdb）が、主メモリのプログラムを始める。画面とパッドを片付ける
+// Param	: なし
+// Return	: なし
+//--------------------------------------------------------------------------------------------------
+void romLeave(void)
+{
+	padExit();
+	videoExit();
 }

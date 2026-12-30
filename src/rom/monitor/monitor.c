@@ -14,6 +14,7 @@
 //     7     アドレス、長さを受けて、主メモリをホストへ送る
 //     8     アドレス、長さを受けて、ホストから来るデータを主メモリに置く
 //     0x41  ドライバが、実行の前に送る。データも応答もない。意味が分からないので、何もしない
+//   ROM が動いているところを止めて、主メモリのプログラムを始めるときは、画面を片付ける（romLeave）
 // 【CAUTION】
 //   - 上のほかの命令（9、0x0A と、デバイスの RAM の読み書き）は、まだない。来たら無視するので、データが続く命令では、
 //     その後の通信がずれる
@@ -21,10 +22,13 @@
 //   - trap $1F の理由が 07 なのは、FXDB が $1F をブレークポイントに使って、07 を待つことから。trap $10〜$17 が
 //     0x12〜0x19 なのも、FXDB の表示から。trap $18〜$1E は、分からないので 07 にした
 //--------------------------------------------------------------------------------------------------
+#include "monitor.h"
 #include "pio.h"
 
 #define	CTX_ADDRESS		(0x7E00)	// startup.s の CTX と合わせる
 #define	CTX_SIZE		(0xA8)
+#define	CTX_PC			(*(volatile unsigned long *)(CTX_ADDRESS + 0xA4))
+#define	ROM_ADDRESS		(0xFFF00000)
 
 // 例外コード（ecr の下位16ビット。V810 ユーザーズ・マニュアル 表6-1）
 #define	EXC_FLOAT_RESERVED	(0xFF60)
@@ -129,7 +133,9 @@ void monitor(int isException, unsigned long ecr)
 	unsigned char *address;
 	unsigned long size;
 	int cmd;
+	int wasRom;
 
+	wasRom = (CTX_PC >= ROM_ADDRESS);
 	pioInit();
 	pioSend(isException ? ExceptionStatus(ecr & 0xFFFF) : STATUS_KEYBREAK);
 	for (;;) {
@@ -142,6 +148,9 @@ void monitor(int isException, unsigned long ecr)
 		cmd = pioRecv();
 		switch (cmd) {
 		case CMD_GO:
+			if (wasRom && (CTX_PC < ROM_ADDRESS)) {
+				romLeave();
+			}
 			return;
 		case CMD_CTX_READ:
 			SendMemory((unsigned char *)CTX_ADDRESS, CTX_SIZE);
