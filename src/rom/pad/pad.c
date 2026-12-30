@@ -18,8 +18,13 @@
 #define	KPORT_SIG_MASK	(0xF000)	// つながっているものの種類（データの上位の、さらに上位4ビット）
 #define	KPORT_SIG_PAD	(0xF000)	// 標準のパッド
 
+#define	REPEAT_START	(24)		// 押し続けたとき、くり返しが始まるまでのフレーム数
+#define	REPEAT_STEP		(4)			// くり返す間隔
+
 static unsigned short sNow;			// 押されているボタン
 static unsigned short sTrigger;		// 今のフレームで、新しく押されたボタン
+static unsigned short sRepeat;		// 今のフレームで、新しく押されたか、くり返しの順番が来たボタン
+static unsigned short sHold;		// 同じボタンが続いているフレーム数
 
 //--------------------------------------------------------------------------------------------------
 // padInit
@@ -32,6 +37,8 @@ void padInit(void)
 	// 最初に押されていたボタンは、新しく押したことにしない
 	sNow = 0xFFFF;
 	sTrigger = 0;
+	sRepeat = 0;
+	sHold = 0;
 	KPORT_CR = KPORT_CR_TRG | KPORT_CR_IOS;
 }
 //--------------------------------------------------------------------------------------------------
@@ -65,6 +72,7 @@ void padUpdate(void)
 	int low;
 
 	sTrigger = 0;
+	sRepeat = 0;
 	if ((KPORT_CR & KPORT_SR_END) == 0) {
 		return;
 	}
@@ -72,6 +80,12 @@ void padUpdate(void)
 	low = KPORT_DATAL;
 	if ((high & KPORT_SIG_MASK) == KPORT_SIG_PAD) {
 		sTrigger = low & ~sNow;
+		sRepeat = sTrigger;
+		sHold = (low == sNow) ? (sHold + 1) : 0;
+		if (sHold >= REPEAT_START) {
+			sHold -= REPEAT_STEP;
+			sRepeat = low;
+		}
 		sNow = low;
 	}
 	KPORT_CR = KPORT_CR_TRG | KPORT_CR_IOS;
@@ -85,4 +99,14 @@ void padUpdate(void)
 int padTrigger(void)
 {
 	return (sTrigger);
+}
+//--------------------------------------------------------------------------------------------------
+// padRepeat
+// Desc		: 今のフレームで、新しく押されたボタンを返す。押し続けると、くり返し返す
+// Param	: なし
+// Return	: ボタン（PAD_*）
+//--------------------------------------------------------------------------------------------------
+int padRepeat(void)
+{
+	return (sRepeat);
 }
