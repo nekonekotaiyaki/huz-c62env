@@ -16,6 +16,7 @@ ROM、フォントなど、「動かすための材料」を置きます。
   `font/`（ROM のフォントと `font_adrs`）、`menu/`（BIOS の ROM のメニュー、CD プレーヤー、ファイルメンテナンス）、`logo/`（起動のロゴ）、`cd/`（CD-ROM ドライブ）、`video/`（画面）、`pad/`（パッド）、`LINKFILE`（セグメントの置き場所）
 - `assets/menu/` メニューの絵の元データ（BMP）。`bg.bmp` は背景（256×240）、`sprite.bmp` は駅、猫の手、機関車（128×128、16色、0番が透明）
 - `assets/logo/` 起動のロゴの元データ。`logo.apng` は、256×240 のアニメーション PNG。1コマ目は、メニューの背景と同じ絵
+- `assets/splash/` デバッガの ROM の待ち画面の絵。`splash.bmp`（256×240）。ロゴのコマに、文字を焼き込んだもの
 - `assets/user/` 設定ファイルのひな形。`play.cfg`（遊ぶ）、`dev.cfg`（開発する）
 - `tools/build_rom.sh` ROM のイメージを作る
 - `tools/make_huz.sh` 各リポジトリでできたものを集めて、配る形の `huz/` フォルダーを作る
@@ -30,7 +31,7 @@ bash tools/build_rom.sh               # build/rom/ に、rom.bin と bios.bin（
 `imageconv` を使います（PATH にない場所なら、環境変数 `IMAGECONV`）。ロゴには、同じ huz-c62tool の `movieconv`（環境変数
 `MOVIECONV`）を使います。`movieconv` が呼ぶ `ffmpeg` と `imageconv` は、PATH に要ります。DOSBox と SDK は要りません。
 
-- `rom.bin` デバッガの ROM。画面は使わず、ホスト（`huzdb`）を待ちます
+- `rom.bin` デバッガの ROM。待ち画面を出して、ホスト（`huzdb`）を待ちます。プログラムを始めると、待ち画面は消えます
 - `bios.bin` BIOS の ROM。夜空の路線図のメニューが出ます。上と右で次の駅、下と左で前の駅、Ⅰ か RUN で決定です。
   ゲームの駅では、登録ブロック（`REGIST.BIN`）の入った CD のタイトルが出て、決定すると、ロゴが流れてから起動します。プログラムが終わると、メニューに戻ります。
   起動できる CD の作り方は、huz-c62tool の README（`cdmake`）と、`docs/rom-design.md` を見てください。
@@ -58,8 +59,7 @@ bin/huz user/dev.cfg                  # 開発する（huzdb を待つ）
 作り直しても、`user/` にある設定とセーブデータは、そのまま残ります。
 
 ## 予定
-1. `rom.bin` の待ち画面
-2. マニピュレータ（エミュレータを起動する GUI アプリ）
+1. マニピュレータ（エミュレータを起動する GUI アプリ）
 
 ## License
 

@@ -25,6 +25,12 @@
 - 使うもの: `misaki_gothic.bdf`（8×8 の全角。ANK 8×8（`fontset` 4）の字に使う）
 - 全角の英数字、カタカナを、ANK の字として使う（半角は 4 ドット幅で、8 ドットの枠に合わないため）
 
+## Cinzel、Cinzel Decorative（絵の中の文字だけ）
+
+- 作者: Natanael Gama、The Cinzel Project Authors。Google Fonts で配布
+- ライセンス: SIL Open Font License 1.1。フォントで描いた絵には、条件が付かない
+- 使うもの: デバッガの ROM の待ち画面（`assets/splash/splash.bmp`）の文字。絵に焼き込んであって、フォントのファイルは入っていない
+
 ## 加工について
 
 `fontset` 5（ANK 8×12）は、`shnm6x12r.bdf` を、1 ドットずらして重ねて太らせ、8 ドット幅の枠に入れて作る。

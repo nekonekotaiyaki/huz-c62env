@@ -17,3 +17,4 @@ fsheap.o
 fsglue.o
 romfont.o
 fontdata.o
+video.o
