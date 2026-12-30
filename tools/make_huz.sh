@@ -79,6 +79,8 @@ cp build/rom/rom.bin build/rom/bios.bin "$OUT/rom/"
 PATH="$OUT/bin:$PATH" bash "$REPOS/huz-c62sdk/tools/build.sh"
 cp "$REPOS"/huz-c62sdk/build/lib/* "$OUT/lib/"
 cp "$REPOS"/huz-c62dev/include/*.h "$OUT/include/"
+mkdir -p "$OUT/include/huz"
+cp "$REPOS"/huz-c62sdk/include/huz/*.h "$OUT/include/huz/"
 
 # ライセンス
 cp LICENSE "$OUT/docs/LICENSE-GPLv3.txt"
