@@ -45,21 +45,19 @@ bash tools/build_rom.sh               # build/rom/ に、rom.bin と bios.bin（
 ゲームにリンクする起動コードと SDK は、huz-c62sdk にあります。
 
 ## huz フォルダーの作り方
-huz-c62emu、huz-c62dev、huz-c62tool、huz-c62sdk を、このリポジトリの隣に並べて、emu、dev、tool を先にビルドしておきます。
+huz-c62emu、huz-c62dev、huz-c62tool、huz-c62manip、huz-c62sdk を、このリポジトリの隣に並べて、emu、dev、tool、manip を先にビルドしておきます。
 ```
 bash tools/make_huz.sh                # build/huz/ にできる
 bash tools/make_huz.sh /c/huz         # 場所を決めるとき
 ```
-できたフォルダーで、次のように動かします。
+できたフォルダーの `manip.exe`（マニピュレータ）を起動すると、CD とパッドの設定、「遊ぶ」と「開発」の起動ができます。
+マニピュレータを使わないときは、できたフォルダーで、次のように動かします。
 ```
 bin/huz user/play.cfg                 # 遊ぶ（メニューが出る）
 bin/huz user/dev.cfg                  # 開発する（huzdb を待つ）
 ```
 `bin` に PATH を通せば、どのフォルダーでも `huzcc game.c` で `.ex` が作れます。環境変数は要りません。
 作り直しても、`user/` にある設定とセーブデータは、そのまま残ります。
-
-## 予定
-1. マニピュレータ（エミュレータを起動する GUI アプリ）
 
 ## License
 
