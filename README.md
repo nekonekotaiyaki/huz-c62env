@@ -16,7 +16,9 @@ ROM、フォントなど、「動かすための材料」を置きます。
   `font/`（ROM のフォントと `font_adrs`）、`menu/`（BIOS の ROM のメニュー、CD プレーヤー、ファイルメンテナンス）、`logo/`（起動のロゴ）、`cd/`（CD-ROM ドライブ）、`video/`（画面）、`pad/`（パッド）、`LINKFILE`（セグメントの置き場所）
 - `assets/menu/` メニューの絵の元データ（BMP）。`bg.bmp` は背景（256×240）、`sprite.bmp` は駅、猫の手、機関車（128×128、16色、0番が透明）
 - `assets/logo/` 起動のロゴの元データ。`logo.apng` は、256×240 のアニメーション PNG。1コマ目は、メニューの背景と同じ絵
+- `assets/user/` 設定ファイルのひな形。`play.cfg`（遊ぶ）、`dev.cfg`（開発する）
 - `tools/build_rom.sh` ROM のイメージを作る
+- `tools/make_huz.sh` 各リポジトリでできたものを集めて、配る形の `huz/` フォルダーを作る
 - `tools/mkfont.c` フォントの元データ（BDF）を、ROM に入れる形にする。`build_rom.sh` が使う
 
 ## ROM の作り方
@@ -41,10 +43,23 @@ bash tools/build_rom.sh               # build/rom/ に、rom.bin と bios.bin（
 
 ゲームにリンクする起動コードと SDK は、huz-c62sdk にあります。
 
+## huz フォルダーの作り方
+huz-c62emu、huz-c62dev、huz-c62tool、huz-c62sdk を、このリポジトリの隣に並べて、emu、dev、tool を先にビルドしておきます。
+```
+bash tools/make_huz.sh                # build/huz/ にできる
+bash tools/make_huz.sh /c/huz         # 場所を決めるとき
+```
+できたフォルダーで、次のように動かします。
+```
+bin/huz user/play.cfg                 # 遊ぶ（メニューが出る）
+bin/huz user/dev.cfg                  # 開発する（huzdb を待つ）
+```
+`bin` に PATH を通せば、どのフォルダーでも `huzcc game.c` で `.ex` が作れます。環境変数は要りません。
+作り直しても、`user/` にある設定とセーブデータは、そのまま残ります。
+
 ## 予定
 1. `rom.bin` の待ち画面
 2. マニピュレータ（エミュレータを起動する GUI アプリ）
-3. 全部のツールを `huz/` フォルダーに集めるスクリプト
 
 ## License
 
