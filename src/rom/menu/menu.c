@@ -3,12 +3,13 @@
 // Desc		: BIOS の ROM のメニュー。夜空の路線図の駅が、メニューの項目
 //
 // 上と右で次の駅、下と左で前の駅へ、猫の手を動かす。Ⅰ か RUN で決める。
-// CD プレーヤーの駅は player.c。ゲームの駅は、CD のタイトルを出して、決めると、ロゴ（logo.c）を流して起動する
+// CD プレーヤーの駅は player.c、ファイルメンテナンスの駅は files.c。ゲームの駅は、CD のタイトルを出して、決めると、ロゴ（logo.c）を流して起動する
 //
 // 書き換える変数に、初期値を付けないこと（dseg は ROM に置かれる。startup.s の説明を参照）
 //--------------------------------------------------------------------------------------------------
 #include "cd.h"
 #include "disc.h"
+#include "files.h"
 #include "logo.h"
 #include "pad.h"
 #include "pio.h"
@@ -30,7 +31,7 @@
 #define	GUIDE_TILE			(1)
 #define	LABEL_H				(2)
 #define	LABEL_TILE			(GUIDE_TILE + (GUIDE_W * GUIDE_H))
-#define	LABEL_TILE_STEP		(16 * LABEL_H)	// 駅名1つに使うタイルの数の上限
+#define	LABEL_TILE_STEP		(17 * LABEL_H)	// 駅名1つに使うタイルの数の上限
 
 // 駅。レールに沿って、手前から並べる
 typedef struct {
@@ -46,10 +47,12 @@ typedef struct {
 
 #define	STATION_GAME		(0)
 #define	STATION_CD			(1)
-#define	STATION_COUNT		(2)
+#define	STATION_FILES		(2)
+#define	STATION_COUNT		(3)
 static const STATION sStations[STATION_COUNT] = {
 	{ 118, 143, SPRITE_STATION_GAME,  8, 18,  6, "ゲーム",       0 },
-	{ 172, 103, SPRITE_STATION_CD,   10, 13, 11, "ＣＤプレーヤー", "音楽ＣＤを聴きます" }
+	{ 172, 103, SPRITE_STATION_CD,   10, 13, 11, "ＣＤプレーヤー", "音楽ＣＤを聴きます" },
+	{ 211,  59, SPRITE_STATION_FILES, 9,  8, 17, "ファイルメンテナンス", "セーブデータを整理します" }
 };
 
 // 猫の手。駅の左上からの位置と、上下の動き
@@ -260,6 +263,10 @@ void romMain(int mode)
 				playerRun();
 				disc.state = DISC_UNKNOWN;
 				CheckDisc(&disc);
+				ShowMenu(cursor, &disc);
+			}
+			else if (cursor == STATION_FILES) {
+				filesRun();
 				ShowMenu(cursor, &disc);
 			}
 			else if (disc.state == DISC_GAME) {

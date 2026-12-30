@@ -99,12 +99,17 @@ void cdExit(void)
 int cdIsReady(void)
 {
 	unsigned char cdb[CD_CDB_SIZE];
+	int status;
 	int i;
 
 	for (i = 0; i < CD_READY_RETRY; i++) {
 		ClearCdb(cdb, CMD_TEST_UNIT_READY);
-		if (scsiCommand(CD_ID, cdb, 0, 0) == SCSI_GOOD) {
+		status = scsiCommand(CD_ID, cdb, 0, 0);
+		if (status == SCSI_GOOD) {
 			return ((i == 0) ? CD_READY : CD_READY_CHANGED);
+		}
+		if (status == SCSI_ERROR) {		// ドライブがない
+			break;
 		}
 	}
 	return (CD_NOT_READY);

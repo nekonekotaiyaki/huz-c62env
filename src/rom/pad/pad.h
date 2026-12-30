@@ -19,5 +19,6 @@ void padInit(void);
 void padExit(void);
 void padUpdate(void);
 int padTrigger(void);
+int padRepeat(void);
 
 #endif	// __ROM_PAD_H__

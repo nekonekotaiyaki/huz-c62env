@@ -13,7 +13,8 @@
 
 #define	SPRITE_STATION_GAME	SPRITE_NO(0, 0)
 #define	SPRITE_STATION_CD	SPRITE_NO(2, 0)
-#define	SPRITE_STATION_LIT	SPRITE_NO(1, 0)		// 明かりがついた駅（上の2つに足す）
+#define	SPRITE_STATION_FILES	SPRITE_NO(1, 3)
+#define	SPRITE_STATION_LIT	SPRITE_NO(1, 0)		// 明かりがついた駅（ほかの駅の絵に足す）
 #define	SPRITE_PAW			SPRITE_NO(0, 1)
 #define	SPRITE_LOCO_0		SPRITE_NO(1, 1)		// 機関車。0 から順に、上を向いていく
 #define	SPRITE_LOCO_1		SPRITE_NO(2, 1)
