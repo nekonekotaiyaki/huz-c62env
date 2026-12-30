@@ -2,7 +2,7 @@
 Huz on HuC62 chipset Emulation System for development environment
 
 Huz Project の、Huz on HuC62 chipset Emulation System 向けの開発環境です。
-ROM、フォント、起動コード、ゲーム用 SDK のソースなど、「動かすための材料」を置きます。
+ROM、フォントなど、「動かすための材料」を置きます。
 
 - ツール（リンカ、デバッガなど）は、huz-c62dev にあります。このリポジトリは、それらのバイナリが PATH にあることだけを前提にします
   （`huzlk` など。ソースやライブラリへの依存はありません）
@@ -14,12 +14,10 @@ ROM、フォント、起動コード、ゲーム用 SDK のソースなど、「
 - `docs/third-party.md` 他の人が作ったもの（フォントの元データ）の出どころとライセンス
 - `src/rom/` ROM のソース。`startup/`（入口表、起動ルーチン、リセットベクタ）、`bios/`（PIO の BIOS）、`fsys/`（バックアップメモリのファイルシステム）、`monitor/`（ホストの命令で、主メモリの読み書きと実行をするモニタ）、
   `font/`（ROM のフォントと `font_adrs`）、`menu/`（BIOS の ROM のメニュー、CD プレーヤー、ファイルメンテナンス）、`logo/`（起動のロゴ）、`cd/`（CD-ROM ドライブ）、`video/`（画面）、`pad/`（パッド）、`LINKFILE`（セグメントの置き場所）
-- `src/lib/` アプリにリンクするもの。`startup.s`（起動コード）、`stack.s`（スタック）
 - `assets/menu/` メニューの絵の元データ（BMP）。`bg.bmp` は背景（256×240）、`sprite.bmp` は駅、猫の手、機関車（128×128、16色、0番が透明）
 - `assets/logo/` 起動のロゴの元データ。`logo.apng` は、256×240 のアニメーション PNG。1コマ目は、メニューの背景と同じ絵
 - `tools/build_rom.sh` ROM のイメージを作る
 - `tools/mkfont.c` フォントの元データ（BDF）を、ROM に入れる形にする。`build_rom.sh` が使う
-- `tools/build_lib.sh` アプリにリンクするものを作る
 
 ## ROM の作り方
 ```
@@ -41,17 +39,12 @@ bash tools/build_rom.sh               # build/rom/ に、rom.bin と bios.bin（
 
 どちらを使うかは、エミュレータの設定の `rom` の `path` で選びます。
 
-## 起動コードの作り方
-```
-bash tools/build_lib.sh               # build/lib/_startup.o、_stack.o ができる
-```
-`huzas` が PATH に要ります（ほかの場所なら、環境変数 `HUZAS`）。DOSBox と SDK は要りません。
-
-SDK の `_startup.o`、`_stack.o` と同じ名前なので、LINKFILE のフォルダーを変えるだけで使えます。警告文と10秒の待ちがなく、
-命令キャッシュを有効にしてから `main` を呼びます。違いの一覧は、`src/lib/startup.s` の冒頭にあります。
+ゲームにリンクする起動コードと SDK は、huz-c62sdk にあります。
 
 ## 予定
-1. ゲーム用 SDK のソース
+1. `rom.bin` の待ち画面
+2. マニピュレータ（エミュレータを起動する GUI アプリ）
+3. 全部のツールを `huz/` フォルダーに集めるスクリプト
 
 ## License
 
