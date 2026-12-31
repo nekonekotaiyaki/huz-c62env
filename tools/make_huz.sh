@@ -85,6 +85,7 @@ cp "$REPOS"/huz-c62sdk/include/huz/*.h "$OUT/include/huz/"
 # ライセンス
 cp LICENSE "$OUT/docs/LICENSE-GPLv3.txt"
 cp "$REPOS/huz-c62sdk/LICENSE" "$OUT/docs/LICENSE-SDK.txt"
+cp "$REPOS/huz-c62emu/THIRD_PARTY_LICENSES.txt" "$OUT/docs/THIRD_PARTY_LICENSES-emu.txt"
 cp "$REPOS/huz-c62tool/THIRD_PARTY_LICENSES.txt" "$OUT/docs/THIRD_PARTY_LICENSES-tool.txt"
 cp "$REPOS/huz-c62manip/THIRD_PARTY_LICENSES.txt" "$OUT/docs/THIRD_PARTY_LICENSES-manip.txt"
 cp docs/third-party.md "$OUT/docs/third-party-fonts.md"
