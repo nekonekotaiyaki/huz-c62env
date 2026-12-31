@@ -20,23 +20,18 @@ The ROMs, fonts and pictures here are either made by this project or free to use
 | [huz-c62tool](https://github.com/nekonekotaiyaki/huz-c62tool) | Image, audio and movie converters, and the CD image builder | GPLv3 or later |
 
 ## Getting started (making the huz folder)
-Work in the UCRT64 shell of MSYS2 on Windows. First, install what you need.
+On Windows, type these four lines in the UCRT64 shell of [MSYS2](https://www.msys2.org/).
 
-    pacman -S git mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-SDL2 mingw-w64-ucrt-x86_64-libsamplerate mingw-w64-ucrt-x86_64-ffmpeg
-
-Put the six repositories side by side in one folder.
-
-    for r in emu dev tool manip sdk env; do git clone https://github.com/nekonekotaiyaki/huz-c62$r; done
-
-Build emu, dev, tool and manip.
-
-    for r in emu dev tool manip; do cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -S huz-c62$r -B huz-c62$r/build && cmake --build huz-c62$r/build; done
-
-Collect everything into a `huz/` folder. This step also builds the ROMs and the SDK.
-
+    pacman -S git
+    git clone https://github.com/nekonekotaiyaki/huz-c62env
     cd huz-c62env
-    bash tools/make_huz.sh                # makes build/huz/
-    bash tools/make_huz.sh /c/huz         # to choose the place
+    bash tools/setup.sh
+
+`setup.sh` installs the packages it needs, fetches the other five repositories next to this one, builds everything, and makes the `huz/` folder in `build/huz/`.
+If something fails on the way, run the same `bash tools/setup.sh` again; it continues from where it stopped.
+To choose the place, run it as `bash tools/setup.sh /c/huz`.
+
+If you build the repositories yourself, `bash tools/make_huz.sh` only collects the results.
 
 Start `manip.exe` (the manipulator) in that folder to set up discs and pads and to launch "play" or "develop".
 To do without the manipulator, run these in that folder:
@@ -55,6 +50,7 @@ Making the folder again keeps the settings and save data in `user/`.
 - `assets/logo/` Source of the startup logo. `logo.apng` is a 256x240 animated PNG; its first frame is the same picture as the menu background
 - `assets/splash/` The waiting screen of the debugger ROM, `splash.bmp` (256x240)
 - `assets/user/` Configuration templates: `play.cfg` (play) and `dev.cfg` (develop)
+- `tools/setup.sh` Fetches and builds the other repositories and makes the `huz/` folder, for newcomers
 - `tools/build_rom.sh` Builds the ROM images
 - `tools/make_huz.sh` Collects the output of the repositories into the `huz/` folder
 - `tools/mkfont.c` Converts the font sources (BDF) for the ROM. Used by `build_rom.sh`
