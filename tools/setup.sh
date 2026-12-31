@@ -3,7 +3,7 @@
 # File		: setup.sh
 # Desc		: 初めての人のための、まとめて作る道具。ほかのリポジトリを取ってきて、ビルドして、huz/ フォルダーを作る
 #
-# 使い方: bash tools/setup.sh [出力先]     省略すると、build/huz（make_huz.sh と同じ）
+# 使い方: bash tools/setup.sh /c/huz     最後が、作る場所（/c/huz は C:\huz）。省略すると、このリポジトリの build/huz
 #
 # すること:
 #   1. 必要なパッケージを入れる（pacman がある所だけ。もうあるものは、飛ばす）
@@ -29,6 +29,12 @@ PACKAGES="git"
 for name in toolchain cmake ninja SDL2 libsamplerate ffmpeg; do
 	PACKAGES="$PACKAGES mingw-w64-ucrt-x86_64-$name"
 done
+
+# 作る場所を、始める前に見せる。Windows では、エクスプローラーで開ける形にする
+PLACE=${OUT:-$ENV_DIR/build/huz}
+! command -v cygpath > /dev/null || PLACE=$(cygpath -w "$PLACE")
+echo "作る場所: $PLACE"
+[ -n "$OUT" ] || echo "（変えるときは、CTRL+C で止めて、bash tools/setup.sh /c/huz のように、場所を付けて打つ）"
 
 STEP="準備"
 # 失敗したときに、どこで止まったかと、続け方を出す
@@ -72,4 +78,4 @@ done
 STEP="huz フォルダーを作る"
 echo "== $STEP"
 bash "$ENV_DIR/tools/make_huz.sh" ${OUT:+"$OUT"}
-echo "できました。上のフォルダーの manip を起動してください"
+echo "できました。$PLACE の manip を起動してください"
