@@ -25,13 +25,13 @@ Windows の、[MSYS2](https://www.msys2.org/) の UCRT64 のシェルで、次�
     pacman -S git
     git clone https://github.com/nekonekotaiyaki/huz-c62env
     cd huz-c62env
-    bash tools/setup.sh
+    bash tools/setup.sh /c/huz
 
-`setup.sh` が、必要なパッケージを入れて、ほかの5つのリポジトリを隣に取ってきて、全部をビルドして、`build/huz/` に `huz/` フォルダーを作ります。
-途中で失敗したら、同じ `bash tools/setup.sh` をもう一度打てば、続きから始まります。
-場所を決めるときは、`bash tools/setup.sh /c/huz` のように打ちます。
+`setup.sh` が、必要なパッケージを入れて、ほかの5つのリポジトリを隣に取ってきて、全部をビルドして、`C:\huz` に `huz` フォルダーを作ります。
+最後の `/c/huz` が、作る場所です（`/c/huz` は `C:\huz`、`/d/game/huz` は `D:\game\huz`）。好きな場所に変えてください。
+途中で失敗したら、同じコマンドをもう一度打てば、続きから始まります。
 
-ビルドを自分でするときは、`bash tools/make_huz.sh` で、できたものを集めるだけにもできます。
+ビルドを自分でするときは、`bash tools/make_huz.sh /c/huz` で、できたものを集めるだけにもできます。
 
 できたフォルダーの `manip.exe`（マニピュレータ）を起動すると、CD とパッドの設定、「遊ぶ」と「開発」の起動ができます。
 マニピュレータを使わないときは、できたフォルダーで、次のように動かします。

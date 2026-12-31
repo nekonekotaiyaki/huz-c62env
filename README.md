@@ -25,13 +25,13 @@ On Windows, type these four lines in the UCRT64 shell of [MSYS2](https://www.msy
     pacman -S git
     git clone https://github.com/nekonekotaiyaki/huz-c62env
     cd huz-c62env
-    bash tools/setup.sh
+    bash tools/setup.sh /c/huz
 
-`setup.sh` installs the packages it needs, fetches the other five repositories next to this one, builds everything, and makes the `huz/` folder in `build/huz/`.
-If something fails on the way, run the same `bash tools/setup.sh` again; it continues from where it stopped.
-To choose the place, run it as `bash tools/setup.sh /c/huz`.
+`setup.sh` installs the packages it needs, fetches the other five repositories next to this one, builds everything, and makes the `huz` folder at `C:\huz`.
+The last part, `/c/huz`, is the place (`/c/huz` is `C:\huz`, `/d/game/huz` is `D:\game\huz`). Change it as you like.
+If something fails on the way, run the same command again; it continues from where it stopped.
 
-If you build the repositories yourself, `bash tools/make_huz.sh` only collects the results.
+If you build the repositories yourself, `bash tools/make_huz.sh /c/huz` only collects the results.
 
 Start `manip.exe` (the manipulator) in that folder to set up discs and pads and to launch "play" or "develop".
 To do without the manipulator, run these in that folder:
