@@ -26,7 +26,7 @@ export REPOS
 
 BUILDS="huz-c62emu huz-c62dev huz-c62tool huz-c62manip"
 PACKAGES="git"
-for name in toolchain cmake ninja SDL2 libsamplerate ffmpeg; do
+for name in toolchain cmake ninja SDL2 libsamplerate directxmath ffmpeg; do
 	PACKAGES="$PACKAGES mingw-w64-ucrt-x86_64-$name"
 done
 
