@@ -20,23 +20,18 @@ Huz on HuC62 chipset Emulation System を動かすための材料（ROM、フォ
 | [huz-c62tool](https://github.com/nekonekotaiyaki/huz-c62tool) | 画像、音声、動画の変換と、CD のイメージ作り | GPLv3 以降 |
 
 ## はじめかた（huz フォルダーの作り方）
-Windows の、MSYS2 の UCRT64 のシェルで作ります。先に、必要なものを入れます。
+Windows の、[MSYS2](https://www.msys2.org/) の UCRT64 のシェルで、次の4つを打ちます。
 
-    pacman -S git mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-SDL2 mingw-w64-ucrt-x86_64-libsamplerate mingw-w64-ucrt-x86_64-ffmpeg
-
-6つのリポジトリを、同じフォルダーに並べます。
-
-    for r in emu dev tool manip sdk env; do git clone https://github.com/nekonekotaiyaki/huz-c62$r; done
-
-emu、dev、tool、manip をビルドします。
-
-    for r in emu dev tool manip; do cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -S huz-c62$r -B huz-c62$r/build && cmake --build huz-c62$r/build; done
-
-全部を集めて、`huz/` フォルダーを作ります。ROM と SDK も、ここで作ります。
-
+    pacman -S git
+    git clone https://github.com/nekonekotaiyaki/huz-c62env
     cd huz-c62env
-    bash tools/make_huz.sh                # build/huz/ にできる
-    bash tools/make_huz.sh /c/huz         # 場所を決めるとき
+    bash tools/setup.sh
+
+`setup.sh` が、必要なパッケージを入れて、ほかの5つのリポジトリを隣に取ってきて、全部をビルドして、`build/huz/` に `huz/` フォルダーを作ります。
+途中で失敗したら、同じ `bash tools/setup.sh` をもう一度打てば、続きから始まります。
+場所を決めるときは、`bash tools/setup.sh /c/huz` のように打ちます。
+
+ビルドを自分でするときは、`bash tools/make_huz.sh` で、できたものを集めるだけにもできます。
 
 できたフォルダーの `manip.exe`（マニピュレータ）を起動すると、CD とパッドの設定、「遊ぶ」と「開発」の起動ができます。
 マニピュレータを使わないときは、できたフォルダーで、次のように動かします。
@@ -56,6 +51,7 @@ bin/huz user/dev.cfg                  # 開発する（huzdb を待つ）
 - `assets/logo/` 起動のロゴの元データ。`logo.apng` は、256×240 のアニメーション PNG。1コマ目は、メニューの背景と同じ絵
 - `assets/splash/` デバッガの ROM の待ち画面の絵。`splash.bmp`（256×240）。ロゴのコマに、文字を焼き込んだもの
 - `assets/user/` 設定ファイルのひな形。`play.cfg`（遊ぶ）、`dev.cfg`（開発する）
+- `tools/setup.sh` ほかのリポジトリを取ってきて、ビルドして、`huz/` フォルダーを作る。初めての人のためのもの
 - `tools/build_rom.sh` ROM のイメージを作る
 - `tools/make_huz.sh` 各リポジトリでできたものを集めて、配る形の `huz/` フォルダーを作る
 - `tools/mkfont.c` フォントの元データ（BDF）を、ROM に入れる形にする。`build_rom.sh` が使う
