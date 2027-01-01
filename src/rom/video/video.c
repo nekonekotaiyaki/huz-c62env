@@ -290,17 +290,18 @@ void videoPalette(int start, const unsigned short *colors, int count)
 }
 //--------------------------------------------------------------------------------------------------
 // videoKram
-// Desc		: KRAM のページの先頭から書く。BG0 の絵は、横256ドット、1ワードに2ドット
+// Desc		: KRAM に書く。BG0 の絵は、ページの先頭から、横256ドット、1ワードに2ドット
 // Param	: ページ（VIDEO_KRAM_KING など）
+//			: ページの中のアドレス（ワード）
 //			: データ
 //			: ワード数。128K まで
 // Return	: なし
 //--------------------------------------------------------------------------------------------------
-void videoKram(int page, const unsigned short *data, int words)
+void videoKram(int page, int address, const unsigned short *data, int words)
 {
 	KING_AR = KING_KRAM_AWR;
-	KING_DRL = 0;
-	KING_DRH = KING_AWR_INC | ((page != 0) ? KING_AWR_PAGE1 : 0);
+	KING_DRL = address;
+	KING_DRH = KING_AWR_INC | ((page != 0) ? KING_AWR_PAGE1 : 0) | (address >> 16);
 	KING_AR = KING_KRAM_DATA;
 	while (words > 0) {
 		KING_DRL = *data;

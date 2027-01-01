@@ -45,7 +45,7 @@ void videoExit(void);
 void videoSetDisplay(int planes);
 void videoWaitVblank(void);
 void videoPalette(int start, const unsigned short *colors, int count);
-void videoKram(int page, const unsigned short *data, int words);
+void videoKram(int page, int address, const unsigned short *data, int words);
 void videoRainbowStart(int blocks);
 void videoRainbowFrame(int address);
 void videoRainbowStop(void);

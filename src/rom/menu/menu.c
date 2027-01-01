@@ -107,7 +107,7 @@ static void LoadImages(void)
 {
 	videoPalette(VIDEO_PAL_KING, gMenuBgClut + IMAGE_HEADER, MENU_BG_COLORS);
 	videoPalette(VIDEO_PAL_SPRITE, gMenuSpriteClut + IMAGE_HEADER, MENU_SPRITE_COLORS);
-	videoKram(VIDEO_KRAM_KING, gMenuBg + IMAGE_HEADER, MENU_BG_WORDS);
+	videoKram(VIDEO_KRAM_KING, 0, gMenuBg + IMAGE_HEADER, MENU_BG_WORDS);
 	videoVram(VIDEO_VRAM_SPRITE, gMenuSprite + IMAGE_HEADER, MENU_SPRITE_WORDS);
 	textInit();
 }
