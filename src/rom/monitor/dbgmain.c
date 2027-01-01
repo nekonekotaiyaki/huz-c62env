@@ -8,20 +8,8 @@
 //--------------------------------------------------------------------------------------------------
 #include "monitor.h"
 #include "pio.h"
+#include "splash.h"
 #include "video.h"
-
-// .rpic の形（huz-c62tool の imageconv が作る）。ヘッダーのあとに、データが続く
-typedef struct {
-	unsigned char	type;
-	unsigned char	bpp;
-	unsigned short	size;			// データの大きさ（バイト）
-	unsigned short	width;
-	unsigned short	height;
-	unsigned char	blocks;			// 16ラスターのブロックの数
-	unsigned char	reserved[7];
-} RPICHEADER;
-
-extern const RPICHEADER gSplash;
 
 int gBootMode;				// 起動の引数（0: 入口 0 またはリセット、1: 入口 1）
 
@@ -37,7 +25,7 @@ void romMain(int mode)
 	pioInit();
 
 	videoInit();
-	videoKram(VIDEO_KRAM_RAINBOW, (const unsigned short *)(&gSplash + 1), (gSplash.size + 1) / 2);
+	videoKram(VIDEO_KRAM_RAINBOW, 0, (const unsigned short *)(&gSplash + 1), (gSplash.size + 1) / 2);
 
 	// 画面を切り替える前に、送り始めておく
 	videoWaitVblank();

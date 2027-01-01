@@ -31,7 +31,7 @@ SOURCES="src/rom/startup/startup.s src/rom/monitor/monitor.c src/rom/monitor/pio
 # デバッガの ROM だけ
 SOURCES_DEBUG="src/rom/monitor/dbgmain.c src/rom/monitor/splash.s"
 # BIOS の ROM だけ
-SOURCES_BIOS="src/rom/menu/menu.c src/rom/menu/player.c src/rom/menu/files.c src/rom/menu/text.c src/rom/menu/image.s src/rom/logo/logo.c src/rom/logo/logodata.s src/rom/pad/pad.c src/rom/cd/cd.c src/rom/cd/disc.c src/rom/cd/scsi.c"
+SOURCES_BIOS="src/rom/menu/menu.c src/rom/menu/player.c src/rom/menu/files.c src/rom/menu/text.c src/rom/menu/image.s src/rom/logo/logo.c src/rom/logo/logodata.s src/rom/monitor/splash.s src/rom/pad/pad.c src/rom/cd/cd.c src/rom/cd/disc.c src/rom/cd/scsi.c"
 INCLUDES="-Isrc/rom/common -Isrc/rom/monitor -Isrc/rom/fsys -Isrc/rom/font -Isrc/rom/video -Isrc/rom/pad -Isrc/rom/cd -Isrc/rom/menu -Isrc/rom/logo"
 
 rm -rf "$OUT"

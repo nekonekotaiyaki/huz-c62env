@@ -48,7 +48,7 @@ Making the folder again keeps the settings and save data in `user/`.
 - `src/rom/` Source of the ROM: `startup/` (entry table, startup, reset vector), `bios/` (PIO BIOS), `fsys/` (backup memory file system), `monitor/` (reads and writes memory and runs programs on the host's commands), `font/` (ROM fonts and `font_adrs`), `menu/` (menu, CD player and file maintenance of the BIOS ROM), `logo/` (startup logo), `cd/` (CD-ROM drive), `video/` (screen), `pad/` (pad), `LINKFILE` (segment layout)
 - `assets/menu/` Source pictures of the menu (BMP). `bg.bmp` is the background (256x240); `sprite.bmp` holds the stations, the cat's paw and the locomotive (128x128, 16 colours, colour 0 is transparent)
 - `assets/logo/` Source of the startup logo. `logo.apng` is a 256x240 animated PNG; its first frame is the same picture as the menu background
-- `assets/splash/` The waiting screen of the debugger ROM, `splash.bmp` (256x240)
+- `assets/splash/` The title picture, `splash.bmp` (256x240). It is the waiting screen of the debugger ROM, and also follows the logo when booting a CD
 - `assets/user/` Configuration templates: `play.cfg` (play) and `dev.cfg` (develop)
 - `tools/setup.sh` Fetches and builds the other repositories and makes the `huz/` folder, for newcomers
 - `tools/build_rom.sh` Builds the ROM images
@@ -64,7 +64,7 @@ You also need `gcc` (or set `CC`), and `imageconv` and `movieconv` from huz-c62t
 
 - `rom.bin` The debugger ROM. It shows a waiting screen and waits for the host (`huzdb`). The screen goes away when a program starts
 - `bios.bin` The BIOS ROM. A menu appears, drawn as a railway map in the night sky. Up and right go to the next station, down and left to the previous one, and I or RUN selects
-  - Game: shows the title of a CD that carries the registration block (`REGIST.BIN`), and boots it after the logo. When the program ends, the menu comes back. To make a bootable CD, see `cdmake` in the README of huz-c62tool, and `docs/rom-design.md`
+  - Game: shows the title of a CD that carries the registration block (`REGIST.BIN`), and boots it after the logo and the title picture (2 seconds). When the program ends, the menu comes back. To make a bootable CD, see `cdmake` in the README of huz-c62tool, and `docs/rom-design.md`
   - CD player: I plays and pauses, II stops, left and right change the track, SELECT returns to the menu. The locomotive runs along the rails as the track plays
   - File maintenance: lists, copies and deletes save data, and formats the backup memory. Up and down choose a file, left and right switch between the internal memory and the card. I opens the list of actions; II or SELECT goes back. Format a new card here before using it
   - Programs can also be loaded and run on this ROM by connecting `huzdb`
