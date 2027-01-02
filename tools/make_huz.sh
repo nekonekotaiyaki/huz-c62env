@@ -32,7 +32,7 @@ REPOS=$(cd "${REPOS:-..}" && pwd)
 BIN_EMU="huz"
 BIN_DEV="huzcp huzc huzcc huzas huzlk huzlib huzdb"
 BIN_MANIP="manip"
-BIN_TOOL="cdmake imageconv movieconv audioconv imageviewer"
+BIN_TOOL="cdmake imageconv movieconv audioconv modelconv imageviewer"
 
 # 足りないものを、先に全部調べる
 MISSING=0
@@ -81,6 +81,8 @@ cp "$REPOS"/huz-c62sdk/build/lib/* "$OUT/lib/"
 cp "$REPOS"/huz-c62dev/include/*.h "$OUT/include/"
 mkdir -p "$OUT/include/huz"
 cp "$REPOS"/huz-c62sdk/include/huz/*.h "$OUT/include/huz/"
+mkdir -p "$OUT/include/huzx"
+cp "$REPOS"/huz-c62sdk/include/huzx/*.h "$OUT/include/huzx/"
 
 # ライセンス
 cp LICENSE "$OUT/docs/LICENSE-GPLv3.txt"
