@@ -31,7 +31,6 @@
 #define	CD_READY_RETRY		(3)			// ディスクの交換などの知らせは、読むと消えるので、やり直す
 
 // HuC6230
-#define	PSG_MAIN_VOLUME		REG8(0x102)
 #define	PCM_VOLUME_L		REG8(0x12A)
 #define	PCM_VOLUME_R		REG8(0x12C)
 #define	PCM_VOLUME_MAX		(0x3F)
