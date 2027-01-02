@@ -15,4 +15,7 @@
 #define	KING_DRH			REG16(0x606)
 #define	KING_DR				REG32(0x604)
 
+// HuC6230 の PSG の、全体の音量。CD の再生と、デバッガの ROM の起動で共用する
+#define	PSG_MAIN_VOLUME		REG8(0x102)
+
 #endif	// __ROM_IO_H__
